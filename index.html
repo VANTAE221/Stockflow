@@ -1,0 +1,3456 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EZGO SAS | Informe de Inventario y Gestión Operativa</title>
+
+  <!-- Tipografía Inter para máxima legibilidad en cualquier dispositivo -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Librerías jsPDF y jsPDF-AutoTable para descarga directa y nativa de PDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            ezgo: {
+              navy: '#0f2942',
+              blue: '#1d63b8',
+              light: '#eff6ff',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f4f6f9;
+      color: #0f172a;
+      font-size: 16px;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.22s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+
+  <!-- BARRA SUPERIOR DE NAVEGACIÓN                                          -->
+
+  <header class="bg-ezgo-navy text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4">
+      <!-- Identidad de marca personalizable -->
+      <div class="flex items-center gap-3.5">
+        <div id="header-logo-container" class="bg-white rounded-xl p-1.5 shadow-sm flex items-center justify-center w-14 h-12 overflow-hidden shrink-0">
+          <img
+            id="brand-logo-img"
+            src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTAB-Abq76PX05LXD1GmYLdK7nGa7O8DaNUSPnZKGoo&s=10"
+            alt="Logo Empresa"
+            class="max-h-10 w-auto object-contain"
+            onerror="handleLogoError(this)"
+          />
+        </div>
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span id="header-company-name" class="text-xl sm:text-2xl font-extrabold tracking-tight text-white">EZGO SAS</span>
+            <span id="header-company-subtitle" class="hidden sm:inline-block text-xs font-semibold uppercase tracking-wider bg-blue-500/30 text-blue-100 border border-blue-400/30 px-2.5 py-0.5 rounded-full">
+              Mobiliario &amp; Espacios
+            </span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-300">Sistema de Disponibilidad Comercial e Inventario</p>
+        </div>
+      </div>
+
+      <!-- Controles de Acceso (Estricta separación Comercial vs Operativo) -->
+      <div class="flex items-center gap-2.5 ml-auto">
+        <!-- Indicador de Almacenamiento Local -->
+        <div
+          id="local-status-badge"
+          class="inline-flex items-center gap-1.5 bg-sky-500/20 text-sky-100 border border-sky-400/30 px-3 py-1.5 rounded-full text-xs font-semibold"
+          title="Los datos se guardan automáticamente en este navegador"
+        >
+          <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+          <span>Guardado local</span>
+        </div>
+
+        <!-- Botón visible SOLO cuando NO hay sesión de administrador -->
+        <button
+          id="btn-open-admin-login"
+          type="button"
+          onclick="openLoginModal()"
+          class="inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 active:bg-white/25 text-white border border-white/20 font-medium text-sm px-4 py-2.5 rounded-xl transition cursor-pointer"
+        >
+          <span>🔒</span>
+          <span>Acceso Operativo (Admin)</span>
+        </button>
+
+        <!-- Controles visibles SOLO cuando la administradora inició sesión -->
+        <div id="admin-nav-controls" class="hidden flex flex-wrap items-center gap-2">
+          <div class="bg-slate-800/90 p-1 rounded-xl border border-slate-700 flex items-center gap-1">
+            <button
+              id="switch-to-commercial"
+              type="button"
+              onclick="switchMainView('commercial')"
+              class="px-3.5 py-1.5 rounded-lg text-sm font-semibold transition cursor-pointer text-slate-300 hover:text-white"
+            >
+              📋 Informe Comercial
+            </button>
+            <button
+              id="switch-to-admin"
+              type="button"
+              onclick="switchMainView('admin')"
+              class="px-3.5 py-1.5 rounded-lg text-sm font-semibold transition cursor-pointer bg-ezgo-blue text-white shadow-sm"
+            >
+              ⚙️ Panel Operativo
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onclick="logoutAdmin()"
+            class="inline-flex items-center gap-1.5 bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm px-3.5 py-2 rounded-xl transition shadow-sm cursor-pointer"
+            title="Salir del modo administrador y dejar solo la vista comercial"
+          >
+            <span>🚪</span>
+            <span class="hidden sm:inline">Cerrar Sesión</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+ 
+  <!-- CONTENIDO PRINCIPAL-->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+    <!-- VISTA 1: INFORME SEMANAL PARA COMERCIALES (ACCESO LIBRE Y CLARO)-->
+    <section id="view-commercial" class="space-y-6 animate-fade-in">
+
+      <!-- Encabezado del Informe Comercial -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-7">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+          <div class="space-y-2">
+            <div class="inline-flex items-center gap-2 bg-emerald-50 text-emerald-800 border border-emerald-200 px-3 py-1 rounded-full text-sm font-semibold">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span>
+              <span>Actualización Semanal de Inventario</span>
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-ezgo-navy tracking-tight">
+              Informe de Inventario y Disponibilidad Comercial
+            </h1>
+            <p class="text-base text-slate-600">
+              Consulta de forma rápida qué productos están listos y disponibles para entrega, qué está en Zona Franca y qué está en tránsito internacional.
+            </p>
+            <p class="text-sm font-medium text-slate-500 flex items-center gap-1.5 pt-1">
+              <span>📅 Fecha de consulta:</span>
+              <span id="commercial-current-date" class="text-slate-800 font-semibold"></span>
+            </p>
+          </div>
+
+          <!-- Botones de Exportación a PDF y Compartir -->
+          <div class="flex flex-col sm:flex-row lg:flex-col xl:flex-row gap-3 shrink-0">
+            <button
+              type="button"
+              onclick="exportCommercialPDF()"
+              class="inline-flex items-center justify-center gap-2.5 bg-ezgo-blue hover:bg-blue-700 active:bg-blue-800 text-white font-bold text-base px-5 py-3.5 rounded-xl shadow-sm transition cursor-pointer"
+            >
+              <span class="text-xl">📄</span>
+              <span>Exportar Informe a PDF</span>
+            </button>
+
+            <button
+              type="button"
+              onclick="copyWhatsAppSummary()"
+              class="inline-flex items-center justify-center gap-2 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-base px-4 py-3.5 rounded-xl shadow-sm transition cursor-pointer"
+            >
+              <span class="text-lg">📲</span>
+              <span>Copiar para WhatsApp</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tarjetas Resumen Semáforo -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+        <!-- Tarjeta 1: Disponible Hoy -->
+        <div
+          onclick="setCommercialStatusFilter('available')"
+          class="bg-white rounded-2xl border-2 border-emerald-200 hover:border-emerald-400 p-5 shadow-sm transition cursor-pointer flex items-start justify-between gap-4"
+        >
+          <div class="space-y-1.5">
+            <span class="inline-flex items-center gap-1.5 text-sm font-bold text-emerald-800 bg-emerald-50 px-3 py-1 rounded-full">
+              🟢 Listos para entregar hoy
+            </span>
+            <p id="stat-available-count" class="text-3xl sm:text-4xl font-extrabold text-slate-900 pt-1">0</p>
+            <p class="text-sm text-slate-600 leading-snug">
+              Referencias con unidades físicas en bodega listas para despacho inmediato.
+            </p>
+          </div>
+        </div>
+
+        <!-- Tarjeta 2: En Zona Franca -->
+        <div
+          onclick="setCommercialStatusFilter('zf')"
+          class="bg-white rounded-2xl border-2 border-amber-200 hover:border-amber-400 p-5 shadow-sm transition cursor-pointer flex items-start justify-between gap-4"
+        >
+          <div class="space-y-1.5">
+            <span class="inline-flex items-center gap-1.5 text-sm font-bold text-amber-800 bg-amber-50 px-3 py-1 rounded-full">
+              🟡 En Zona Franca
+            </span>
+            <p id="stat-zf-count" class="text-3xl sm:text-4xl font-extrabold text-slate-900 pt-1">0</p>
+            <p class="text-sm text-slate-600 leading-snug">
+              Referencias almacenadas pendientes de liberación aduanera para despacho.
+            </p>
+          </div>
+        </div>
+
+        <!-- Tarjeta 3: En Tránsito -->
+        <div
+          onclick="setCommercialStatusFilter('transit')"
+          class="bg-white rounded-2xl border-2 border-sky-200 hover:border-sky-400 p-5 shadow-sm transition cursor-pointer flex items-start justify-between gap-4"
+        >
+          <div class="space-y-1.5">
+            <span class="inline-flex items-center gap-1.5 text-sm font-bold text-sky-800 bg-sky-50 px-3 py-1 rounded-full">
+              🚚 Vienen en camino
+            </span>
+            <p id="stat-transit-count" class="text-3xl sm:text-4xl font-extrabold text-slate-900 pt-1">0</p>
+            <p class="text-sm text-slate-600 leading-snug">
+              Referencias importadas o en ruta hacia nuestra bodega con fecha estimada.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Buscador Rápido y Filtros Fáciles para Comerciales -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+          <div class="md:col-span-7 relative">
+            <label for="commercial-search" class="block text-sm font-semibold text-slate-700 mb-1.5">
+              🔍 Buscar producto, referencia o variante:
+            </label>
+            <input
+              id="commercial-search"
+              type="text"
+              oninput="renderCommercialCatalog()"
+              placeholder="Ej. Silla ErgoPlus, EZ-SIL-101, Roble, Gris..."
+              class="w-full rounded-xl border border-slate-300 bg-slate-50 focus:bg-white px-4 py-3 text-base text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-ezgo-blue focus:border-ezgo-blue transition"
+            />
+          </div>
+
+          <div class="md:col-span-5">
+            <label for="commercial-category-filter" class="block text-sm font-semibold text-slate-700 mb-1.5">
+              📂 Filtrar por categoría:
+            </label>
+            <select
+              id="commercial-category-filter"
+              onchange="renderCommercialCatalog()"
+              class="w-full rounded-xl border border-slate-300 bg-slate-50 focus:bg-white px-4 py-3 text-base text-slate-900 focus:outline-none focus:ring-2 focus:ring-ezgo-blue focus:border-ezgo-blue transition"
+            >
+              <option value="ALL">Todas las categorías</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Botones tipo píldora para filtro por estado -->
+        <div class="flex flex-wrap items-center gap-2.5 pt-1">
+          <span class="text-sm font-semibold text-slate-600 mr-1">Mostrar:</span>
+          <button
+            type="button"
+            data-status-pill="all"
+            onclick="setCommercialStatusFilter('all')"
+            class="status-pill-btn px-4 py-2.5 rounded-full text-sm sm:text-base font-semibold transition cursor-pointer bg-ezgo-navy text-white shadow-sm"
+          >
+            Ver Todo el Catálogo
+          </button>
+          <button
+            type="button"
+            data-status-pill="available"
+            onclick="setCommercialStatusFilter('available')"
+            class="status-pill-btn px-4 py-2.5 rounded-full text-sm sm:text-base font-semibold transition cursor-pointer bg-slate-100 text-slate-700 hover:bg-emerald-50 hover:text-emerald-800 border border-slate-200"
+          >
+            ✅ Solo Disponibles Hoy
+          </button>
+          <button
+            type="button"
+            data-status-pill="zf"
+            onclick="setCommercialStatusFilter('zf')"
+            class="status-pill-btn px-4 py-2.5 rounded-full text-sm sm:text-base font-semibold transition cursor-pointer bg-slate-100 text-slate-700 hover:bg-amber-50 hover:text-amber-800 border border-slate-200"
+          >
+            🟡 En Zona Franca
+          </button>
+          <button
+            type="button"
+            data-status-pill="transit"
+            onclick="setCommercialStatusFilter('transit')"
+            class="status-pill-btn px-4 py-2.5 rounded-full text-sm sm:text-base font-semibold transition cursor-pointer bg-slate-100 text-slate-700 hover:bg-sky-50 hover:text-sky-800 border border-slate-200"
+          >
+            🚚 En Tránsito (En camino)
+          </button>
+        </div>
+      </div>
+
+      <!-- Contador de resultados -->
+      <div class="flex items-center justify-between px-1">
+        <p id="commercial-results-label" class="text-base font-semibold text-slate-700">
+          Mostrando 0 productos
+        </p>
+        <button
+          id="btn-reset-commercial-filters"
+          type="button"
+          onclick="resetCommercialFilters()"
+          class="hidden text-sm font-semibold text-ezgo-blue hover:underline cursor-pointer"
+        >
+          Limpiar filtros
+        </button>
+      </div>
+
+      <!-- Listado Visual Ultra Claro de Productos para Comerciales -->
+      <div id="commercial-products-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <!-- Se renderiza dinámicamente por JavaScript -->
+      </div>
+    </section>
+
+    <!-- VISTA 2: PANEL OPERATIVO DE ADMINISTRACIÓN (PROTEGIDO POR CLAVE)    -->
+    <section id="view-admin" class="hidden space-y-6 animate-fade-in">
+
+      <!-- Encabezado Panel Operativo -->
+      <div class="bg-ezgo-navy text-white rounded-2xl p-6 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <span class="inline-block text-xs font-bold uppercase tracking-wider bg-amber-400 text-slate-900 px-3 py-1 rounded-full mb-2">
+            Modo Operativo / Administradora
+          </span>
+          <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">
+            Gestión de Inventario, Categorías y Pedidos
+          </h2>
+          <p class="text-slate-300 text-sm sm:text-base mt-1">
+            Recuerda: Para mantener control total, las cantidades disponibles solo se descuentan registrando un Pedido.
+          </p>
+        </div>
+        <button
+          type="button"
+          onclick="openProductModal()"
+          class="inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-base px-5 py-3.5 rounded-xl shadow-md transition cursor-pointer shrink-0"
+        >
+          <span class="text-xl">➕</span>
+          <span>Agregar Nuevo Producto</span>
+        </button>
+      </div>
+
+      <!-- Pestañas del Panel Operativo -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-2 shadow-sm flex flex-wrap gap-2">
+        <button
+          type="button"
+          data-admin-tab="products"
+          onclick="switchAdminTab('products')"
+          class="admin-tab-btn flex-1 min-w-[160px] py-3 px-4 rounded-xl font-bold text-sm sm:text-base transition cursor-pointer bg-ezgo-blue text-white shadow-sm"
+        >
+          📦 Productos e Ingresos
+        </button>
+        <button
+          type="button"
+          data-admin-tab="orders"
+          onclick="switchAdminTab('orders')"
+          class="admin-tab-btn flex-1 min-w-[160px] py-3 px-4 rounded-xl font-bold text-sm sm:text-base transition cursor-pointer text-slate-700 hover:bg-slate-100"
+        >
+          🧾 Pedidos y Trazabilidad
+        </button>
+        <button
+          type="button"
+          data-admin-tab="categories"
+          onclick="switchAdminTab('categories')"
+          class="admin-tab-btn flex-1 min-w-[160px] py-3 px-4 rounded-xl font-bold text-sm sm:text-base transition cursor-pointer text-slate-700 hover:bg-slate-100"
+        >
+          🏷️ Categorías
+        </button>
+        <button
+          type="button"
+          data-admin-tab="security"
+          onclick="switchAdminTab('security')"
+          class="admin-tab-btn flex-1 min-w-[160px] py-3 px-4 rounded-xl font-bold text-sm sm:text-base transition cursor-pointer text-slate-700 hover:bg-slate-100"
+        >
+          🏢 Empresa, Clave y Respaldo
+        </button>
+      </div>
+
+
+      <!-- SUB-PESTAÑA A: PRODUCTOS E INGRESOS DE STOCK                      -->
+      <div id="admin-tab-products" class="space-y-5">
+        <div class="bg-blue-50 border border-blue-200 rounded-2xl p-4 flex items-start gap-3">
+          <span class="text-2xl">🛡️</span>
+          <div class="text-sm sm:text-base text-blue-950">
+            <p class="font-bold">Control estricto de inventario activo:</p>
+            <p class="text-blue-900">
+              Desde esta tabla puedes crear referencias, sumar nuevos ingresos a bodega, actualizar Zona Franca/Tránsito o nacionalizar mercancía.
+              <strong>Para descontar stock disponible, utiliza la pestaña "🧾 Pedidos y Trazabilidad".</strong>
+            </p>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col sm:flex-row gap-3">
+          <input
+            id="admin-product-search"
+            type="text"
+            oninput="renderAdminProductsTable()"
+            placeholder="🔍 Buscar producto por referencia, nombre o variante..."
+            class="flex-1 rounded-xl border border-slate-300 px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-ezgo-blue"
+          />
+          <select
+            id="admin-product-category-filter"
+            onchange="renderAdminProductsTable()"
+            class="sm:w-64 rounded-xl border border-slate-300 px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-ezgo-blue"
+          >
+            <option value="ALL">Todas las categorías</option>
+          </select>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-100 border-b border-slate-200 text-xs sm:text-sm font-bold uppercase text-slate-600">
+                  <th class="py-3.5 px-4">Referencia</th>
+                  <th class="py-3.5 px-4">Producto y Variante</th>
+                  <th class="py-3.5 px-4">Categoría</th>
+                  <th class="py-3.5 px-4 text-right text-emerald-800">Disponible Hoy</th>
+                  <th class="py-3.5 px-4 text-right text-amber-800">Zona Franca</th>
+                  <th class="py-3.5 px-4 text-right text-sky-800">En Tránsito</th>
+                  <th class="py-3.5 px-4 text-center">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="admin-products-tbody" class="divide-y divide-slate-200 text-sm sm:text-base">
+                <!-- Renderizado por JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUB-PESTAÑA B: PEDIDOS Y TRAZABILIDAD (ÚNICO DESCUENTO DE STOCK)  -->
+      <div id="admin-tab-orders" class="hidden space-y-6">
+
+        <!-- Formulario para Registrar Nuevo Pedido -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-5">
+          <div class="border-b border-slate-200 pb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <h3 class="text-xl font-extrabold text-ezgo-navy">
+                🧾 Registrar Nuevo Pedido (Descuento Oficial de Inventario)
+              </h3>
+              <p class="text-sm text-slate-600">
+                Selecciona las referencias, variantes y cantidades vendidas/solicitadas. El sistema descontará automáticamente del stock disponible y dejará registro histórico.
+              </p>
+            </div>
+            <span class="inline-flex items-center gap-1.5 text-xs font-bold bg-emerald-100 text-emerald-800 px-3 py-1.5 rounded-full self-start">
+              Soporta cantidades decimales
+            </span>
+          </div>
+
+          <form id="order-form" onsubmit="submitOrderForm(event)" class="space-y-5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+              <div>
+                <label for="order-number" class="block text-sm font-bold text-slate-700 mb-1">
+                  N° de Pedido / Orden *
+                </label>
+                <input
+                  id="order-number"
+                  type="text"
+                  required
+                  class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-base font-bold text-ezgo-navy focus:bg-white focus:ring-2 focus:ring-ezgo-blue focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label for="order-client" class="block text-sm font-bold text-slate-700 mb-1">
+                  Cliente o Comercial Solicitante *
+                </label>
+                <input
+                  id="order-client"
+                  type="text"
+                  required
+                  placeholder="Ej. Constructora Bolívar / Laura Gómez"
+                  class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base focus:ring-2 focus:ring-ezgo-blue focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label for="order-date" class="block text-sm font-bold text-slate-700 mb-1">
+                  Fecha del Pedido *
+                </label>
+                <input
+                  id="order-date"
+                  type="datetime-local"
+                  required
+                  class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base focus:ring-2 focus:ring-ezgo-blue focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label for="order-initial-status" class="block text-sm font-bold text-slate-700 mb-1">
+                  Estado Inicial del Pedido *
+                </label>
+                <select
+                  id="order-initial-status"
+                  class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base font-semibold text-slate-800 focus:ring-2 focus:ring-ezgo-blue focus:outline-none"
+                >
+                  <option value="reserva" selected>🟡 En Reserva (En bodega)</option>
+                  <option value="despachado">🚚 Despachado (Ya salió)</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="order-notes" class="block text-sm font-bold text-slate-700 mb-1">
+                  Observaciones / Destino
+                </label>
+                <input
+                  id="order-notes"
+                  type="text"
+                  placeholder="Ej. Despacho sede norte"
+                  class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base focus:ring-2 focus:ring-ezgo-blue focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div class="bg-slate-50 rounded-2xl border border-slate-200 p-4 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h4 class="text-base font-bold text-slate-800">
+                  Referencias y Cantidades a Descontar
+                </h4>
+                <button
+                  type="button"
+                  onclick="addOrderLineRow()"
+                  class="inline-flex items-center gap-1.5 bg-ezgo-navy hover:bg-slate-800 text-white text-sm font-semibold px-3.5 py-2 rounded-xl transition cursor-pointer"
+                >
+                  <span>➕</span>
+                  <span>Agregar otra referencia al pedido</span>
+                </button>
+              </div>
+
+              <div id="order-lines-container" class="space-y-3">
+                <!-- Filas dinámicas -->
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-end gap-3 pt-2">
+              <button
+                type="button"
+                onclick="resetOrderForm()"
+                class="px-5 py-3 rounded-xl border border-slate-300 text-slate-700 font-semibold hover:bg-slate-100 transition cursor-pointer"
+              >
+                Limpiar Formulario
+              </button>
+              <button
+                type="submit"
+                class="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-base px-6 py-3 rounded-xl shadow-sm transition cursor-pointer"
+              >
+                <span>✅</span>
+                <span>Confirmar Pedido y Descontar Stock</span>
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Historial y Trazabilidad de Descuentos -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4">
+          <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+            <div>
+              <h3 class="text-xl font-extrabold text-ezgo-navy">
+                📜 Trazabilidad de Pedidos y Movimientos de Salida
+              </h3>
+              <p class="text-sm text-slate-600">
+                Auditoría completa de cada descuento aplicado. Usa el interruptor para cambiar de <strong>En Reserva</strong> a <strong>Despachado</strong> cuando salga de bodega.
+              </p>
+            </div>
+
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+              <select
+                id="traceability-status-filter"
+                onchange="renderTraceabilityTable()"
+                class="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-ezgo-blue"
+              >
+                <option value="ALL">Todos los estados</option>
+                <option value="reserva">🟡 Solo En Reserva (Bodega)</option>
+                <option value="despachado">🚚 Solo Despachados</option>
+              </select>
+
+              <input
+                id="traceability-search"
+                type="text"
+                oninput="renderTraceabilityTable()"
+                placeholder="🔍 Filtrar por N° pedido, referencia o cliente..."
+                class="sm:w-72 rounded-xl border border-slate-300 px-4 py-2.5 text-sm sm:text-base focus:outline-none focus:ring-2 focus:ring-ezgo-blue"
+              />
+            </div>
+          </div>
+
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-100 border-b border-slate-200 text-xs font-bold uppercase text-slate-600">
+                  <th class="py-3 px-3.5">Fecha y Hora</th>
+                  <th class="py-3 px-3.5">N° Pedido</th>
+                  <th class="py-3 px-3.5">Estado (Reserva / Despacho)</th>
+                  <th class="py-3 px-3.5">Cliente / Comercial</th>
+                  <th class="py-3 px-3.5">Referencia</th>
+                  <th class="py-3 px-3.5">Producto y Variante</th>
+                  <th class="py-3 px-3.5 text-right text-rose-700">Descontado</th>
+                  <th class="py-3 px-3.5 text-right">Stock Ant.</th>
+                  <th class="py-3 px-3.5 text-right text-emerald-700">Stock Nuevo</th>
+                  <th class="py-3 px-3.5">Observaciones</th>
+                  <th class="py-3 px-3.5 text-center">Acción</th>
+                </tr>
+              </thead>
+              <tbody id="traceability-tbody" class="divide-y divide-slate-200 text-sm">
+                <!-- Renderizado por JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUB-PESTAÑA C: GESTIÓN DE CATEGORÍAS                              -->
+      <div id="admin-tab-categories" class="hidden space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 self-start space-y-4">
+            <h3 class="text-xl font-extrabold text-ezgo-navy">
+              🏷️ Agregar Categoría
+            </h3>
+            <p class="text-sm text-slate-600">
+              Crea líneas de productos para organizar el catálogo comercial y facilitar las búsquedas.
+            </p>
+            <form onsubmit="addNewCategory(event)" class="space-y-4">
+              <div>
+                <label for="new-category-name" class="block text-sm font-bold text-slate-700 mb-1.5">
+                  Nombre de la Categoría *
+                </label>
+                <input
+                  id="new-category-name"
+                  type="text"
+                  required
+                  placeholder="Ej. Cabinas Acústicas, Recepciones..."
+                  class="w-full rounded-xl border border-slate-300 px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-ezgo-blue"
+                />
+              </div>
+              <button
+                type="submit"
+                class="w-full bg-ezgo-blue hover:bg-blue-700 text-white font-bold text-base py-3 px-4 rounded-xl shadow-sm transition cursor-pointer"
+              >
+                ➕ Crear Categoría
+              </button>
+            </form>
+          </div>
+
+          <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4">
+            <h3 id="categories-list-heading" class="text-xl font-extrabold text-ezgo-navy">
+              Categorías Activas en EZGO SAS
+            </h3>
+            <div id="admin-categories-list" class="divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden">
+              <!-- Renderizado por JS -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUB-PESTAÑA D: PERSONALIZACIÓN DE EMPRESA, CLAVE Y RESPALDO JSON  -->
+      <div id="admin-tab-security" class="hidden space-y-6">
+
+        <!-- Tarjeta Superior: Personalización del Nombre de la Empresa y Marca -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4">
+          <div class="border-b border-slate-200 pb-3.5">
+            <h3 class="text-xl font-extrabold text-ezgo-navy">
+              🏢 Personalización de la Empresa
+            </h3>
+            <p class="text-sm text-slate-600 mt-0.5">
+              Cambia el nombre de la empresa, el subtítulo o la imagen del logotipo. Se actualizará automáticamente en el encabezado, los informes PDF y los resúmenes de WhatsApp.
+            </p>
+          </div>
+
+          <form onsubmit="saveCompanySettings(event)" class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+            <div class="md:col-span-4">
+              <label for="company-name-input" class="block text-sm font-bold text-slate-700 mb-1">
+                Nombre de la Empresa *
+              </label>
+              <input
+                id="company-name-input"
+                type="text"
+                required
+                placeholder="Ej. MI EMPRESA SAS"
+                class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-base font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-ezgo-blue"
+              />
+            </div>
+
+            <div class="md:col-span-4">
+              <label for="company-subtitle-input" class="block text-sm font-bold text-slate-700 mb-1">
+                Subtítulo / Línea de Negocio
+              </label>
+              <input
+                id="company-subtitle-input"
+                type="text"
+                placeholder="Ej. Mobiliario & Espacios"
+                class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-base text-slate-900 focus:outline-none focus:ring-2 focus:ring-ezgo-blue"
+              />
+            </div>
+
+            <div class="md:col-span-4">
+              <label for="company-logo-input" class="block text-sm font-bold text-slate-700 mb-1">
+                URL del Logotipo (Opcional)
+              </label>
+              <input
+                id="company-logo-input"
+                type="text"
+                placeholder="Deja vacío para usar iniciales automáticas"
+                class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-ezgo-blue"
+              />
+            </div>
+
+            <div class="md:col-span-12 flex flex-wrap items-center justify-between gap-3 pt-2">
+              <button
+                type="button"
+                onclick="clearCompanyLogoUrl()"
+                class="text-xs sm:text-sm font-semibold text-slate-600 hover:text-ezgo-blue underline cursor-pointer"
+              >
+                Usar iniciales de la empresa en lugar de imagen de logo
+              </button>
+              <button
+                type="submit"
+                class="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-base px-6 py-2.5 rounded-xl shadow-sm transition cursor-pointer"
+              >
+                <span>💾</span>
+                <span>Guardar Datos de la Empresa</span>
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Cambio de Clave de Administrador -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4">
+            <h3 class="text-xl font-extrabold text-ezgo-navy">
+              🔑 Cambiar Clave de Administrador
+            </h3>
+            <p class="text-sm text-slate-600">
+              Actualiza la contraseña de acceso al panel operativo. Asegúrate de guardarla en un lugar seguro.
+            </p>
+
+            <form onsubmit="changeAdminPassword(event)" class="space-y-4">
+              <div>
+                <label for="current-admin-pass" class="block text-sm font-bold text-slate-700 mb-1">
+                  Clave Actual *
+                </label>
+                <input
+                  id="current-admin-pass"
+                  type="password"
+                  required
+                  class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-ezgo-blue"
+                />
+              </div>
+
+              <div>
+                <label for="new-admin-pass" class="block text-sm font-bold text-slate-700 mb-1">
+                  Nueva Clave (mínimo 4 caracteres) *
+                </label>
+                <input
+                  id="new-admin-pass"
+                  type="password"
+                  required
+                  minlength="4"
+                  class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-ezgo-blue"
+                />
+              </div>
+
+              <div>
+                <label for="confirm-admin-pass" class="block text-sm font-bold text-slate-700 mb-1">
+                  Confirmar Nueva Clave *
+                </label>
+                <input
+                  id="confirm-admin-pass"
+                  type="password"
+                  required
+                  minlength="4"
+                  class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-ezgo-blue"
+                />
+              </div>
+
+              <button
+                type="submit"
+                class="w-full bg-ezgo-navy hover:bg-slate-800 text-white font-bold text-base py-3 px-4 rounded-xl transition cursor-pointer"
+              >
+                💾 Guardar Nueva Clave
+              </button>
+            </form>
+          </div>
+
+          <!-- Respaldo y Restauración Local de Base de Datos -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4">
+            <h3 class="text-xl font-extrabold text-ezgo-navy">
+              💾 Copia de Seguridad Local
+            </h3>
+            <p class="text-sm text-slate-600">
+              Este sistema funciona 100% de manera local en tu navegador (sin conexión a servidores externos). Descarga copias en archivo JSON para respaldar o trasladar tus datos a otro equipo.
+            </p>
+
+            <div class="space-y-3 pt-2">
+              <button
+                type="button"
+                onclick="downloadJSONBackup()"
+                class="w-full inline-flex items-center justify-center gap-2 bg-ezgo-blue hover:bg-blue-700 text-white font-bold text-base py-3 px-4 rounded-xl transition cursor-pointer"
+              >
+                <span>⬇️</span>
+                <span>Descargar Copia de Seguridad (.JSON)</span>
+              </button>
+
+              <label class="w-full inline-flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-bold text-base py-3 px-4 rounded-xl transition cursor-pointer">
+                <span>⬆️</span>
+                <span>Restaurar Copia desde Archivo (.JSON)</span>
+                <input type="file" accept=".json" onchange="restoreJSONBackup(event)" class="hidden" />
+              </label>
+
+              <div class="pt-4 border-t border-slate-200">
+                <button
+                  type="button"
+                  onclick="confirmResetDemoData()"
+                  class="w-full inline-flex items-center justify-center gap-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold text-sm py-2.5 px-4 rounded-xl transition cursor-pointer"
+                >
+                  <span>🔄</span>
+                  <span>Restaurar datos de ejemplo iniciales</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- PIE DE PÁGINA CORPORATIVO                                             -->
+  <footer class="bg-white border-t border-slate-200 py-4 mt-10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs sm:text-sm text-slate-500">
+      <p id="footer-company-text" class="font-semibold text-slate-700">EZGO SAS — Sistema de Disponibilidad Comercial e Inventario</p>
+      <p>Almacenamiento local seguro en el navegador</p>
+    </div>
+  </footer>
+
+  <!-- MODALES DEL SISTEMA (LOGIN, PRODUCTO, NACIONALIZAR, CATEGORÍA, CONF.) -->
+
+  <!-- 1. Modal de Inicio de Sesión Operativo (Admin) -->
+  <div id="modal-login" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-5 animate-fade-in">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-xl bg-ezgo-navy text-amber-400 flex items-center justify-center text-xl shrink-0">
+            🔒
+          </div>
+          <div>
+            <h3 class="text-lg font-extrabold text-slate-900">Acceso Operativo (Admin)</h3>
+            <p id="login-modal-company" class="text-xs sm:text-sm text-slate-500">Exclusivo para gestión de inventario EZGO SAS</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onclick="closeLoginModal()"
+          class="text-slate-400 hover:text-slate-700 text-xl font-bold px-2 cursor-pointer"
+        >
+          ✕
+        </button>
+      </div>
+
+      <form onsubmit="handleAdminLogin(event)" class="space-y-4">
+        <div>
+          <label for="admin-login-password" class="block text-sm font-bold text-slate-700 mb-1.5">
+            Clave de Administradora
+          </label>
+          <input
+            id="admin-login-password"
+            type="password"
+            required
+            placeholder="Ingresa tu contraseña..."
+            class="w-full rounded-xl border border-slate-300 px-4 py-3 text-base text-slate-900 focus:outline-none focus:ring-2 focus:ring-ezgo-blue"
+          />
+          <p id="login-error-msg" class="hidden text-sm font-bold text-rose-600 mt-2">
+            ⚠️ Clave incorrecta. Verifica e inténtalo de nuevo.
+          </p>
+        </div>
+
+        <div id="login-default-hint" class="bg-blue-50 border border-blue-200 rounded-xl p-3 text-xs sm:text-sm text-blue-900">
+          💡 <strong>Clave inicial por defecto:</strong>
+          <code class="font-mono font-bold bg-white px-2 py-0.5 rounded border border-blue-200">EZGO2026</code>
+          (puedes cambiarla en la pestaña <em>Empresa, Clave y Respaldo</em>).
+        </div>
+
+        <div class="flex items-center justify-end gap-2.5 pt-2">
+          <button
+            type="button"
+            onclick="closeLoginModal()"
+            class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-semibold text-sm hover:bg-slate-100 transition cursor-pointer"
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            class="px-5 py-2.5 rounded-xl bg-ezgo-navy hover:bg-slate-800 text-white font-bold text-sm shadow-sm transition cursor-pointer"
+          >
+            Ingresar al Panel
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. Modal para Agregar o Editar Producto -->
+  <div id="modal-product" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-2xl w-full p-6 max-h-[92vh] overflow-y-auto space-y-5 animate-fade-in">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3.5">
+        <h3 id="product-modal-title" class="text-xl font-extrabold text-ezgo-navy">
+          Agregar Nuevo Producto
+        </h3>
+        <button
+          type="button"
+          onclick="closeProductModal()"
+          class="text-slate-400 hover:text-slate-700 text-xl font-bold px-2 cursor-pointer"
+        >
+          ✕
+        </button>
+      </div>
+
+      <form id="product-form" onsubmit="saveProductForm(event)" class="space-y-4">
+        <input type="hidden" id="prod-id" value="" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="prod-ref" class="block text-sm font-bold text-slate-700 mb-1">
+              Referencia / Código *
+            </label>
+            <input
+              id="prod-ref"
+              type="text"
+              required
+              placeholder="Ej. EZ-SIL-105"
+              class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base uppercase font-mono focus:outline-none focus:ring-2 focus:ring-ezgo-blue"
+            />
+          </div>
+
+          <div>
+            <label for="prod-category" class="block text-sm font-bold text-slate-700 mb-1">
+              Categoría *
+            </label>
+            <select
+              id="prod-category"
+              required
+              class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base bg-white focus:outline-none focus:ring-2 focus:ring-ezgo-blue"
+            >
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="prod-name" class="block text-sm font-bold text-slate-700 mb-1">
+              Nombre del Producto *
+            </label>
+            <input
+              id="prod-name"
+              type="text"
+              required
+              placeholder="Ej. Silla Ergonómica Executive"
+              class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-ezgo-blue"
+            />
+          </div>
+
+          <div>
+            <label for="prod-variant" class="block text-sm font-bold text-slate-700 mb-1">
+              Variante (Color / Acabado / Medida) *
+            </label>
+            <input
+              id="prod-variant"
+              type="text"
+              required
+              placeholder="Ej. Malla Negra / Base Aluminio"
+              class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-ezgo-blue"
+            />
+          </div>
+        </div>
+
+        <div id="prod-deduction-warning" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs sm:text-sm text-amber-950">
+          🛡️ <strong>Stock disponible actual:</strong> <span id="prod-current-avail-badge" class="font-extrabold">0</span>.
+          Solo puedes mantener o aumentar esta cantidad aquí; para descontar debes registrar un pedido.
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+          <div>
+            <label for="prod-unit" class="block text-xs font-bold text-slate-700 mb-1">
+              Unidad de Medida
+            </label>
+            <select
+              id="prod-unit"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-ezgo-blue"
+            >
+              <option value="unidades">unidades</option>
+              <option value="metros">metros</option>
+              <option value="juegos">juegos</option>
+              <option value="cajas">cajas</option>
+              <option value="m²">m²</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="prod-available" class="block text-xs font-bold text-emerald-800 mb-1">
+              🟢 Disponible Hoy *
+            </label>
+            <input
+              id="prod-available"
+              type="number"
+              step="0.01"
+              min="0"
+              required
+              value="0"
+              class="w-full rounded-xl border border-emerald-300 bg-white px-3 py-2.5 text-base font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+            />
+          </div>
+
+          <div>
+            <label for="prod-zf" class="block text-xs font-bold text-amber-800 mb-1">
+              🟡 En Zona Franca *
+            </label>
+            <input
+              id="prod-zf"
+              type="number"
+              step="0.01"
+              min="0"
+              required
+              value="0"
+              class="w-full rounded-xl border border-amber-300 bg-white px-3 py-2.5 text-base font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-600"
+            />
+          </div>
+
+          <div>
+            <label for="prod-transit" class="block text-xs font-bold text-sky-800 mb-1">
+              🚚 En Tránsito *
+            </label>
+            <input
+              id="prod-transit"
+              type="number"
+              step="0.01"
+              min="0"
+              required
+              value="0"
+              class="w-full rounded-xl border border-sky-300 bg-white px-3 py-2.5 text-base font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-600"
+            />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="prod-eta" class="block text-sm font-bold text-slate-700 mb-1">
+              📅 Fecha Estimada Llegada (Tránsito)
+            </label>
+            <input
+              id="prod-eta"
+              type="date"
+              class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-ezgo-blue"
+            />
+          </div>
+
+          <div>
+            <label for="prod-note" class="block text-sm font-bold text-slate-700 mb-1">
+              Nota Aclaratoria para Comerciales
+            </label>
+            <input
+              id="prod-note"
+              type="text"
+              placeholder="Ej. Incluye instalación o se vende por metro"
+              class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-ezgo-blue"
+            />
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-3 pt-3 border-t border-slate-200">
+          <button
+            type="button"
+            onclick="closeProductModal()"
+            class="px-5 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-semibold hover:bg-slate-100 transition cursor-pointer"
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-sm transition cursor-pointer"
+          >
+            💾 Guardar Producto
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3. Modal para Nacionalizar / Ingresar a Bodega desde Zona Franca o Tránsito -->
+  <div id="modal-transfer" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4 animate-fade-in">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <h3 class="text-lg font-extrabold text-ezgo-navy">📥 Ingresar a Disponible Hoy</h3>
+        <button
+          type="button"
+          onclick="closeTransferModal()"
+          class="text-slate-400 hover:text-slate-700 text-xl font-bold px-2 cursor-pointer"
+        >
+          ✕
+        </button>
+      </div>
+
+      <p id="transfer-product-info" class="text-sm font-bold text-slate-800 bg-slate-100 p-3 rounded-xl"></p>
+
+      <form onsubmit="submitTransferModal(event)" class="space-y-4">
+        <input type="hidden" id="transfer-prod-id" value="" />
+
+        <div>
+          <label for="transfer-source" class="block text-sm font-bold text-slate-700 mb-1">
+            Origen de la Mercancía *
+          </label>
+          <select
+            id="transfer-source"
+            onchange="updateTransferMaxHint()"
+            class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base bg-white focus:outline-none focus:ring-2 focus:ring-ezgo-blue"
+          >
+            <option value="zf">🟡 Desde Zona Franca (Nacionalización)</option>
+            <option value="transit">🚚 Desde Tránsito (Llegada a Bodega)</option>
+          </select>
+          <p id="transfer-max-hint" class="text-xs font-semibold text-slate-500 mt-1"></p>
+        </div>
+
+        <div>
+          <label for="transfer-qty" class="block text-sm font-bold text-slate-700 mb-1">
+            Cantidad que ingresa a Disponible Hoy *
+          </label>
+          <input
+            id="transfer-qty"
+            type="number"
+            step="0.01"
+            min="0.01"
+            required
+            class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base font-bold focus:outline-none focus:ring-2 focus:ring-ezgo-blue"
+          />
+        </div>
+
+        <div class="flex items-center justify-end gap-2.5 pt-2">
+          <button
+            type="button"
+            onclick="closeTransferModal()"
+            class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-semibold text-sm hover:bg-slate-100 cursor-pointer"
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm cursor-pointer"
+          >
+            ✅ Confirmar Ingreso
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 4. Modal para Renombrar Categoría -->
+  <div id="modal-edit-category" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4 animate-fade-in">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <h3 class="text-lg font-extrabold text-ezgo-navy">✏️ Renombrar Categoría</h3>
+        <button
+          type="button"
+          onclick="closeEditCategoryModal()"
+          class="text-slate-400 hover:text-slate-700 text-xl font-bold px-2 cursor-pointer"
+        >
+          ✕
+        </button>
+      </div>
+
+      <form onsubmit="submitEditCategory(event)" class="space-y-4">
+        <input type="hidden" id="edit-cat-old-name" value="" />
+        <div>
+          <label for="edit-cat-new-name" class="block text-sm font-bold text-slate-700 mb-1">
+            Nuevo Nombre de la Categoría *
+          </label>
+          <input
+            id="edit-cat-new-name"
+            type="text"
+            required
+            class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-ezgo-blue"
+          />
+        </div>
+
+        <div class="flex items-center justify-end gap-2.5 pt-2">
+          <button
+            type="button"
+            onclick="closeEditCategoryModal()"
+            class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-semibold text-sm hover:bg-slate-100 cursor-pointer"
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            class="px-5 py-2.5 rounded-xl bg-ezgo-blue hover:bg-blue-700 text-white font-bold text-sm shadow-sm cursor-pointer"
+          >
+            Guardar Cambios
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 5. Modal de Confirmación Personalizado -->
+  <div id="modal-confirm" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4 animate-fade-in">
+      <h3 id="confirm-modal-title" class="text-lg font-extrabold text-slate-900">Confirmar acción</h3>
+      <p id="confirm-modal-message" class="text-sm sm:text-base text-slate-600"></p>
+      <div class="flex items-center justify-end gap-2.5 pt-2">
+        <button
+          type="button"
+          onclick="closeConfirmModal()"
+          class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-semibold text-sm hover:bg-slate-100 cursor-pointer"
+        >
+          Cancelar
+        </button>
+        <button
+          id="confirm-modal-accept-btn"
+          type="button"
+          class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm shadow-sm cursor-pointer"
+        >
+          Confirmar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. Modal para Eliminar Registro del Historial de Trazabilidad -->
+  <div id="modal-delete-traceability" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4 animate-fade-in">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <h3 class="text-lg font-extrabold text-slate-900">🗑️ Eliminar Registro del Historial</h3>
+        <button
+          type="button"
+          onclick="closeDeleteTraceabilityModal()"
+          class="text-slate-400 hover:text-slate-700 text-xl font-bold px-2 cursor-pointer"
+        >
+          ✕
+        </button>
+      </div>
+
+      <input type="hidden" id="delete-tr-id" value="" />
+
+      <p class="text-sm text-slate-600">
+        ¿Deseas eliminar este movimiento del historial de pedidos? Esta acción lo borrará permanentemente.
+      </p>
+
+      <div id="delete-tr-summary" class="text-xs sm:text-sm font-semibold text-slate-800 bg-slate-100 border border-slate-200 p-3.5 rounded-xl space-y-1"></div>
+
+      <div id="delete-tr-restore-wrapper" class="bg-amber-50 border border-amber-200 rounded-xl p-3.5">
+        <label class="flex items-start gap-2.5 cursor-pointer">
+          <input
+            id="delete-tr-restore-stock"
+            type="checkbox"
+            class="mt-1 rounded border-amber-400 text-emerald-600 focus:ring-emerald-600"
+          />
+          <span class="text-xs sm:text-sm text-amber-950">
+            <strong id="delete-tr-restore-label">Devolver también las unidades al stock "Disponible Hoy"</strong>
+            <span class="block text-xs text-amber-800 mt-0.5">
+              Márcalo únicamente si aún no has reingresado esa cantidad manualmente al inventario.
+            </span>
+          </span>
+        </label>
+      </div>
+
+      <div class="flex items-center justify-end gap-2.5 pt-2">
+        <button
+          type="button"
+          onclick="closeDeleteTraceabilityModal()"
+          class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 font-semibold text-sm hover:bg-slate-100 cursor-pointer"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          onclick="confirmDeleteTraceabilityRecord()"
+          class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm shadow-sm cursor-pointer"
+        >
+          🗑️ Eliminar del Historial
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Contenedor de Notificaciones Flotantes (Toasts) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 space-y-2.5 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- LÓGICA DE APLICACIÓN 100% LOCAL (SIN FIREBASE) Y MARCA PERSONALIZABLE -->
+  <script>
+    const STORAGE_KEY = 'gestor_inventarios_local_personalizable_v1';
+    const DEFAULT_COMPANY_NAME = 'STOCK FLOW';
+    const DEFAULT_COMPANY_SUBTITLE = 'Mobiliario & Espacios';
+    const DEFAULT_LOGO_URL = 'https://pps.services.adobe.com/api/profile/24CC1CDD618C37D50A495F9C@275a1d99618c37d4495ed2.e/image/46356e4e-08c1-475c-a387-cdf744a2aba3/276';
+    const DEFAULT_ADMIN_PASS = 'EZGO2026';
+
+    function getFutureDateISO(daysAhead) {
+      const d = new Date();
+      d.setDate(d.getDate() + daysAhead);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    const INITIAL_CATEGORIES = [
+      'Sillas y Asientos',
+      'Escritorios y Mesas',
+      'Almacenamiento y Archivadores',
+      'Salas y Recepción',
+      'Accesorios y Paneles'
+    ];
+
+    const INITIAL_PRODUCTS = [
+      {
+        id: 'prod-1',
+        ref: 'EZ-SIL-104',
+        category: 'Sillas y Asientos',
+        name: 'Silla Ejecutiva ErgoMesh Pro',
+        variant: 'Malla Negra / Base Cromada',
+        unit: 'unidades',
+        available: 14,
+        zf: 6.5,
+        transit: 10,
+        eta: getFutureDateISO(10),
+        note: 'Incluye apoyo lumbar graduable y brazos 3D.',
+        createdAt: 1700000005
+      },
+      {
+        id: 'prod-2',
+        ref: 'EZ-ESC-208',
+        category: 'Escritorios y Mesas',
+        name: 'Escritorio Gerencial en L',
+        variant: '1.80m x 1.60m - Roble Natural / Estructura Negra',
+        unit: 'unidades',
+        available: 5,
+        zf: 0,
+        transit: 8,
+        eta: getFutureDateISO(14),
+        note: 'Incluye pasacables metálico y archivador lateral.',
+        createdAt: 1700000004
+      },
+      {
+        id: 'prod-3',
+        ref: 'EZ-ACC-512',
+        category: 'Accesorios y Paneles',
+        name: 'Panel Acústico Divisor de Puesto',
+        variant: 'Gris Grafito - Altura 1.20m',
+        unit: 'metros',
+        available: 18.5,
+        zf: 12.75,
+        transit: 0,
+        eta: '',
+        note: 'Se vende por metro lineal o módulo instalado.',
+        createdAt: 1700000003
+      },
+      {
+        id: 'prod-4',
+        ref: 'EZ-ALM-301',
+        category: 'Almacenamiento y Archivadores',
+        name: 'Archivador Metálico 3 Gavetas con Llave',
+        variant: 'Blanco Mate - 40cm x 50cm x 62cm',
+        unit: 'unidades',
+        available: 0,
+        zf: 9,
+        transit: 15,
+        eta: getFutureDateISO(7),
+        note: 'Sistema antivuelco y cierre centralizado.',
+        createdAt: 1700000002
+      },
+      {
+        id: 'prod-5',
+        ref: 'EZ-SAL-415',
+        category: 'Salas y Recepción',
+        name: 'Sofá Modular de Recepción 3 Puestos',
+        variant: 'Tela Antifluido Azul Petróleo',
+        unit: 'juegos',
+        available: 3.25,
+        zf: 4,
+        transit: 0,
+        eta: '',
+        note: 'Disponible por módulos individuales (0.25) o juego completo.',
+        createdAt: 1700000001
+      }
+    ];
+
+    const INITIAL_TRACEABILITY = [
+      {
+        id: 'tr-init-1',
+        timestamp: '2026-11-12 10:15',
+        orderNumber: 'PED-0001',
+        client: 'Constructora Horizonte / Carlos Mendoza',
+        ref: 'EZ-SIL-104',
+        productName: 'Silla Ejecutiva ErgoMesh Pro',
+        variant: 'Malla Negra / Base Cromada',
+        unit: 'unidades',
+        qtyDeducted: 4,
+        prevStock: 18,
+        newStock: 14,
+        status: 'despachado',
+        dispatchedAt: '2026-11-13 09:00',
+        notes: 'Entrega parcial proyecto oficinas',
+        createdAt: 1700000001
+      },
+      {
+        id: 'tr-init-2',
+        timestamp: '2026-11-13 15:40',
+        orderNumber: 'PED-0002',
+        client: 'Grupo Empresarial Andino / Laura Gómez',
+        ref: 'EZ-ACC-512',
+        productName: 'Panel Acústico Divisor de Puesto',
+        variant: 'Gris Grafito - Altura 1.20m',
+        unit: 'metros',
+        qtyDeducted: 3.5,
+        prevStock: 22,
+        newStock: 18.5,
+        status: 'reserva',
+        dispatchedAt: '',
+        notes: 'Corte a medida sala de juntas',
+        createdAt: 1700000002
+      }
+    ];
+
+    const state = {
+      companyName: DEFAULT_COMPANY_NAME,
+      companySubtitle: DEFAULT_COMPANY_SUBTITLE,
+      companyLogoUrl: DEFAULT_LOGO_URL,
+      categories: [...INITIAL_CATEGORIES],
+      products: JSON.parse(JSON.stringify(INITIAL_PRODUCTS)),
+      traceability: JSON.parse(JSON.stringify(INITIAL_TRACEABILITY)),
+      orderSeq: 3,
+      adminPass: DEFAULT_ADMIN_PASS,
+      isAdminAuthenticated: false,
+      activeMainView: 'commercial',
+      activeAdminTab: 'products',
+      commercialStatusFilter: 'all',
+      confirmCallback: null
+    };
+
+    // PERSISTENCIA LOCAL (LOCALSTORAGE)
+
+    function saveStateToLocal() {
+      try {
+        const payload = {
+          companyName: state.companyName,
+          companySubtitle: state.companySubtitle,
+          companyLogoUrl: state.companyLogoUrl,
+          categories: state.categories,
+          products: state.products,
+          traceability: state.traceability,
+          orderSeq: state.orderSeq,
+          adminPass: state.adminPass,
+          updatedAt: new Date().toISOString()
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      } catch (err) {
+        console.error('Error guardando datos localmente:', err);
+        showToast('No se pudo guardar en el almacenamiento local del navegador.', 'error');
+      }
+    }
+
+    function loadStateFromLocal() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          saveStateToLocal();
+          return;
+        }
+        const parsed = JSON.parse(raw);
+        if (typeof parsed.companyName === 'string' && parsed.companyName.trim().length > 0) {
+          state.companyName = parsed.companyName.trim();
+        }
+        if (typeof parsed.companySubtitle === 'string') {
+          state.companySubtitle = parsed.companySubtitle.trim();
+        }
+        if (typeof parsed.companyLogoUrl === 'string') {
+          state.companyLogoUrl = parsed.companyLogoUrl.trim();
+        }
+        if (Array.isArray(parsed.categories)) {
+          state.categories = parsed.categories;
+        }
+        if (Array.isArray(parsed.products)) {
+          state.products = parsed.products;
+        }
+        if (Array.isArray(parsed.traceability)) {
+          state.traceability = parsed.traceability;
+        }
+        if (typeof parsed.orderSeq === 'number' && parsed.orderSeq >= 1) {
+          state.orderSeq = parsed.orderSeq;
+        }
+        if (typeof parsed.adminPass === 'string' && parsed.adminPass.length > 0) {
+          state.adminPass = parsed.adminPass;
+        }
+      } catch (err) {
+        console.error('Error cargando datos locales:', err);
+      }
+    }
+
+    // PERSONALIZACIÓN DINÁMICA DE MARCA Y NOMBRE DE EMPRESA
+    function getCompanyInitialsParts(name) {
+      const clean = String(name || 'MI EMPRESA').trim().toUpperCase();
+      const words = clean.split(/\s+/).filter(Boolean);
+      if (words.length === 0) return { top: 'EMP', bottom: 'SAS' };
+      if (words.length === 1) {
+        return {
+          top: words[0].slice(0, 4),
+          bottom: 'INV'
+        };
+      }
+      const lastWord = words[words.length - 1];
+      const isSuffix = ['SAS', 'S.A.S.', 'S.A.S', 'SA', 'S.A.', 'LTDA', 'CIA'].includes(lastWord);
+      if (isSuffix && words.length >= 2) {
+        const mainPart = words.slice(0, -1).map(w => w[0]).join('');
+        const topLabel = words[0].length <= 4 && words.length === 2
+          ? words[0]
+          : mainPart.slice(0, 4);
+        return {
+          top: topLabel || words[0].slice(0, 4),
+          bottom: lastWord.replace(/\./g, '').slice(0, 4)
+        };
+      }
+      const initials = words.map(w => w[0]).join('').slice(0, 4);
+      return {
+        top: initials,
+        bottom: 'INV'
+      };
+    }
+
+    function renderInitialsBadgeHTML() {
+      const parts = getCompanyInitialsParts(state.companyName);
+      return `
+        <div class="text-center leading-none select-none">
+          <span class="block text-xs font-black text-ezgo-navy tracking-tight">${escapeHTML(parts.top)}</span>
+          <span class="block text-[9px] font-bold text-ezgo-blue tracking-widest mt-0.5">${escapeHTML(parts.bottom)}</span>
+        </div>
+      `;
+    }
+
+    function handleLogoError(imgEl) {
+      if (!imgEl || !imgEl.parentElement) return;
+      imgEl.parentElement.innerHTML = renderInitialsBadgeHTML();
+    }
+
+    function applyCompanyBranding() {
+      const companyName = state.companyName || DEFAULT_COMPANY_NAME;
+      const companySubtitle = state.companySubtitle || '';
+      const logoUrl = (state.companyLogoUrl || '').trim();
+
+      document.title = `${companyName} | Informe de Inventario y Gestión Operativa`;
+
+      const headerNameEl = document.getElementById('header-company-name');
+      if (headerNameEl) headerNameEl.textContent = companyName;
+
+      const headerSubEl = document.getElementById('header-company-subtitle');
+      if (headerSubEl) {
+        if (companySubtitle) {
+          headerSubEl.textContent = companySubtitle;
+          headerSubEl.classList.remove('hidden');
+          headerSubEl.classList.add('sm:inline-block');
+        } else {
+          headerSubEl.classList.add('hidden');
+          headerSubEl.classList.remove('sm:inline-block');
+        }
+      }
+
+      const logoContainer = document.getElementById('header-logo-container');
+      if (logoContainer) {
+        if (logoUrl) {
+          logoContainer.innerHTML = `
+            <img
+              id="brand-logo-img"
+              src="${escapeHTML(logoUrl)}"
+              alt="Logo ${escapeHTML(companyName)}"
+              class="max-h-10 w-auto object-contain"
+              onerror="handleLogoError(this)"
+            />
+          `;
+        } else {
+          logoContainer.innerHTML = renderInitialsBadgeHTML();
+        }
+      }
+
+      const footerEl = document.getElementById('footer-company-text');
+      if (footerEl) {
+        footerEl.textContent = `${companyName} — Sistema de Disponibilidad Comercial e Inventario`;
+      }
+
+      const loginCompanyEl = document.getElementById('login-modal-company');
+      if (loginCompanyEl) {
+        loginCompanyEl.textContent = `Exclusivo para gestión de inventario ${companyName}`;
+      }
+
+      const catHeadingEl = document.getElementById('categories-list-heading');
+      if (catHeadingEl) {
+        catHeadingEl.textContent = `Categorías Activas en ${companyName}`;
+      }
+
+      // Sincronizar campos del formulario de empresa si están en el DOM
+      const nameInput = document.getElementById('company-name-input');
+      const subInput = document.getElementById('company-subtitle-input');
+      const logoInput = document.getElementById('company-logo-input');
+      if (nameInput) nameInput.value = companyName;
+      if (subInput) subInput.value = companySubtitle;
+      if (logoInput) logoInput.value = logoUrl;
+    }
+
+    function saveCompanySettings(e) {
+      e.preventDefault();
+      const newName = (document.getElementById('company-name-input').value || '').trim();
+      const newSubtitle = (document.getElementById('company-subtitle-input').value || '').trim();
+      const newLogoUrl = (document.getElementById('company-logo-input').value || '').trim();
+
+      if (!newName) {
+        showToast('Por favor ingresa el nombre de la empresa.', 'error');
+        return;
+      }
+
+      state.companyName = newName;
+      state.companySubtitle = newSubtitle;
+      state.companyLogoUrl = newLogoUrl;
+
+      saveStateToLocal();
+      applyCompanyBranding();
+      showToast(`Datos de la empresa actualizados a "${newName}".`, 'success');
+    }
+
+    function clearCompanyLogoUrl() {
+      const logoInput = document.getElementById('company-logo-input');
+      if (logoInput) logoInput.value = '';
+      state.companyLogoUrl = '';
+      saveStateToLocal();
+      applyCompanyBranding();
+      showToast('Se activaron las iniciales automáticas de la empresa como logotipo.', 'info');
+    }
+
+    // FUNCIONES AUXILIARES DE FORMATO Y FECHAS
+    function round2(val) {
+      const num = parseFloat(val);
+      if (isNaN(num)) return 0;
+      return Math.round((num + Number.EPSILON) * 100) / 100;
+    }
+
+    function formatQty(val) {
+      const num = round2(val);
+      if (num <= 0) return '0';
+      return num.toString();
+    }
+
+    function escapeHTML(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function getFormattedTodayLong() {
+      try {
+        const now = new Date();
+        const text = now.toLocaleDateString('es-CO', {
+          weekday: 'long',
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric'
+        });
+        return text.charAt(0).toUpperCase() + text.slice(1);
+      } catch (e) {
+        return new Date().toLocaleDateString();
+      }
+    }
+
+    function formatDateES(isoDate) {
+      if (!isoDate || typeof isoDate !== 'string') return 'Por confirmar';
+      const parts = isoDate.split('-');
+      if (parts.length !== 3) return isoDate;
+      return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    }
+
+    function formatOrderNumber(seq) {
+      return `PED-${String(seq).padStart(4, '0')}`;
+    }
+
+    function getCurrentDateTimeInputVal() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      return `${y}-${m}-${d}T${hh}:${mm}`;
+    }
+
+    function getSafeFileSlug(name) {
+      return String(name || 'Empresa')
+        .trim()
+        .replace(/[^a-zA-Z0-9áéíóúÁÉÍÓÚñÑ_-]+/g, '_')
+        .replace(/^_+|_+$/g, '') || 'Empresa';
+    }
+
+    // Paleta de colores distintivos por categoría
+    const CATEGORY_COLOR_PALETTE = [
+      { badge: 'bg-blue-100 text-blue-900 border-blue-300', dot: 'bg-blue-600', topBorder: 'border-t-4 border-t-blue-500' },
+      { badge: 'bg-purple-100 text-purple-900 border-purple-300', dot: 'bg-purple-600', topBorder: 'border-t-4 border-t-purple-500' },
+      { badge: 'bg-teal-100 text-teal-900 border-teal-300', dot: 'bg-teal-600', topBorder: 'border-t-4 border-t-teal-500' },
+      { badge: 'bg-orange-100 text-orange-900 border-orange-300', dot: 'bg-orange-600', topBorder: 'border-t-4 border-t-orange-500' },
+      { badge: 'bg-rose-100 text-rose-900 border-rose-300', dot: 'bg-rose-600', topBorder: 'border-t-4 border-t-rose-500' },
+      { badge: 'bg-indigo-100 text-indigo-900 border-indigo-300', dot: 'bg-indigo-600', topBorder: 'border-t-4 border-t-indigo-500' },
+      { badge: 'bg-amber-100 text-amber-900 border-amber-300', dot: 'bg-amber-600', topBorder: 'border-t-4 border-t-amber-500' },
+      { badge: 'bg-cyan-100 text-cyan-900 border-cyan-300', dot: 'bg-cyan-600', topBorder: 'border-t-4 border-t-cyan-500' },
+      { badge: 'bg-fuchsia-100 text-fuchsia-900 border-fuchsia-300', dot: 'bg-fuchsia-600', topBorder: 'border-t-4 border-t-fuchsia-500' },
+      { badge: 'bg-lime-100 text-lime-900 border-lime-300', dot: 'bg-lime-600', topBorder: 'border-t-4 border-t-lime-600' }
+    ];
+
+    function getCategoryStyle(categoryName) {
+      const cleanName = String(categoryName || '').trim();
+      let idx = state.categories.findIndex(
+        c => c.trim().toLowerCase() === cleanName.toLowerCase()
+      );
+      if (idx === -1) {
+        let hash = 0;
+        for (let i = 0; i < cleanName.length; i++) {
+          hash = (hash * 31 + cleanName.charCodeAt(i)) >>> 0;
+        }
+        idx = hash;
+      }
+      return CATEGORY_COLOR_PALETTE[idx % CATEGORY_COLOR_PALETTE.length];
+    }
+
+    // EXPORTACIÓN DIRECTA A PDF CON JSPDF + AUTOTABLE
+    function checkExternalLogoForCanvas(url) {
+      return new Promise(resolve => {
+        if (!url) {
+          resolve(null);
+          return;
+        }
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          try {
+            const canvas = document.createElement('canvas');
+            canvas.width = img.naturalWidth || 120;
+            canvas.height = img.naturalHeight || 50;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0);
+            const dataUrl = canvas.toDataURL('image/png');
+            resolve(dataUrl);
+          } catch (e) {
+            resolve(null);
+          }
+        };
+        img.onerror = () => resolve(null);
+        img.src = url;
+      });
+    }
+
+    async function exportCommercialPDF() {
+      const filtered = getFilteredCommercialProducts();
+      if (filtered.length === 0) {
+        showToast('No hay productos visibles para exportar en el PDF.', 'error');
+        return;
+      }
+
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        showToast('La librería generadora de PDF aún está cargando. Intenta de nuevo en unos segundos.', 'error');
+        return;
+      }
+
+      const companyName = state.companyName || DEFAULT_COMPANY_NAME;
+      const companySubtitle = state.companySubtitle || 'Reporte para Equipo Comercial';
+
+      showToast(`Generando informe PDF de ${companyName}...`, 'info');
+
+      try {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({
+          orientation: 'portrait',
+          unit: 'mm',
+          format: 'a4'
+        });
+
+        const pageWidth = doc.internal.pageSize.getWidth();
+        const pageHeight = doc.internal.pageSize.getHeight();
+        const margin = 12;
+
+        // 1. Encabezado corporativo azul marino
+        doc.setFillColor(15, 41, 66);
+        doc.rect(0, 0, pageWidth, 30, 'F');
+
+        const safeLogoDataUrl = await checkExternalLogoForCanvas(state.companyLogoUrl);
+        let textStartX = margin;
+
+        if (safeLogoDataUrl) {
+          doc.setFillColor(255, 255, 255);
+          doc.roundedRect(margin, 5, 24, 20, 2.5, 2.5, 'F');
+          doc.addImage(safeLogoDataUrl, 'PNG', margin + 1.5, 6.5, 21, 17);
+          textStartX = margin + 28;
+        } else {
+          const initials = getCompanyInitialsParts(companyName).top;
+          doc.setFillColor(29, 99, 184);
+          doc.roundedRect(margin, 6, 22, 18, 2.5, 2.5, 'F');
+          doc.setTextColor(255, 255, 255);
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(10);
+          doc.text(initials, margin + 11, 16.5, { align: 'center' });
+          textStartX = margin + 26;
+        }
+
+        doc.setTextColor(255, 255, 255);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(15);
+        doc.text(companyName, textStartX, 13);
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9.5);
+        doc.setTextColor(219, 234, 254);
+        doc.text('Informe Semanal de Disponibilidad Comercial', textStartX, 19);
+        doc.text(`${companySubtitle} — Reporte Comercial`, textStartX, 24.5);
+
+        doc.setTextColor(255, 255, 255);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.5);
+        doc.text('FECHA DEL INFORME:', pageWidth - margin, 13, { align: 'right' });
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9);
+        doc.text(getFormattedTodayLong(), pageWidth - margin, 18.5, { align: 'right' });
+
+        // 2. Tarjetas resumen tipo semáforo
+        const availRefs = filtered.filter(p => round2(p.available) > 0).length;
+        const zfRefs = filtered.filter(p => round2(p.zf) > 0).length;
+        const transitRefs = filtered.filter(p => round2(p.transit) > 0).length;
+
+        const cardY = 35;
+        const cardGap = 4;
+        const cardW = (pageWidth - margin * 2 - cardGap * 2) / 3;
+        const cardH = 21;
+
+        doc.setFillColor(240, 253, 244);
+        doc.setDrawColor(187, 247, 208);
+        doc.roundedRect(margin, cardY, cardW, cardH, 2.5, 2.5, 'FD');
+        doc.setTextColor(22, 101, 52);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.5);
+        doc.text(`DISPONIBLE HOY (${availRefs} ref.)`, margin + 3, cardY + 6);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.5);
+        doc.setTextColor(20, 83, 45);
+        doc.text('Listo en bodega para vender y\nentregar de inmediato.', margin + 3, cardY + 11.5);
+
+        const card2X = margin + cardW + cardGap;
+        doc.setFillColor(255, 251, 235);
+        doc.setDrawColor(253, 230, 138);
+        doc.roundedRect(card2X, cardY, cardW, cardH, 2.5, 2.5, 'FD');
+        doc.setTextColor(146, 64, 14);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.5);
+        doc.text(`EN ZONA FRANCA (${zfRefs} ref.)`, card2X + 3, cardY + 6);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.5);
+        doc.setTextColor(120, 53, 15);
+        doc.text('Almacenado pendiente de\nliberación aduanera.', card2X + 3, cardY + 11.5);
+
+        const card3X = margin + (cardW + cardGap) * 2;
+        doc.setFillColor(240, 249, 255);
+        doc.setDrawColor(186, 230, 253);
+        doc.roundedRect(card3X, cardY, cardW, cardH, 2.5, 2.5, 'FD');
+        doc.setTextColor(7, 89, 133);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.5);
+        doc.text(`EN TRÁNSITO (${transitRefs} ref.)`, card3X + 3, cardY + 6);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.5);
+        doc.setTextColor(12, 74, 110);
+        doc.text('Viene en camino hacia bodega\ncon fecha estimada de llegada.', card3X + 3, cardY + 11.5);
+
+        // 3. Tabla estructurada de inventario
+        const tableRows = filtered.map(p => {
+          const avail = round2(p.available);
+          const zf = round2(p.zf);
+          const transit = round2(p.transit);
+          const unit = p.unit || 'unidades';
+
+          let detailText = `${p.name}\nVariante: ${p.variant}\nCategoría: ${p.category}`;
+          if (p.note) {
+            detailText += `\nNota: ${p.note}`;
+          }
+
+          const availText = avail > 0
+            ? `${formatQty(avail)} ${unit}\n(Entrega inmediata)`
+            : `0 ${unit}\n(Sin stock hoy)`;
+
+          const zfText = zf > 0
+            ? `${formatQty(zf)} ${unit}\n(Pend. liberación)`
+            : '—';
+
+          const transitText = transit > 0
+            ? `${formatQty(transit)} ${unit}\nLlega: ${formatDateES(p.eta)}`
+            : '—';
+
+          return [
+            p.ref,
+            detailText,
+            availText,
+            zfText,
+            transitText
+          ];
+        });
+
+        doc.autoTable({
+          startY: cardY + cardH + 5,
+          margin: { left: margin, right: margin, bottom: 16 },
+          head: [[
+            'Referencia',
+            'Producto, Variante y Categoría',
+            'Disponible Hoy',
+            'En Zona Franca',
+            'En Tránsito'
+          ]],
+          body: tableRows,
+          theme: 'grid',
+          styles: {
+            font: 'helvetica',
+            fontSize: 8.5,
+            cellPadding: 3,
+            textColor: [15, 23, 42],
+            lineColor: [203, 213, 225],
+            lineWidth: 0.25,
+            valign: 'middle'
+          },
+          headStyles: {
+            fillColor: [15, 41, 66],
+            textColor: [255, 255, 255],
+            fontStyle: 'bold',
+            fontSize: 8.5,
+            halign: 'center'
+          },
+          columnStyles: {
+            0: { cellWidth: 25, fontStyle: 'bold', textColor: [15, 41, 66] },
+            1: { cellWidth: 71 },
+            2: { cellWidth: 30, halign: 'center' },
+            3: { cellWidth: 28, halign: 'center' },
+            4: { cellWidth: 32, halign: 'center' }
+          },
+          didParseCell: function (data) {
+            if (data.section !== 'body') return;
+            const prod = filtered[data.row.index];
+            if (!prod) return;
+
+            if (data.column.index === 2) {
+              if (round2(prod.available) > 0) {
+                data.cell.styles.fillColor = [220, 252, 231];
+                data.cell.styles.textColor = [22, 101, 52];
+                data.cell.styles.fontStyle = 'bold';
+              } else {
+                data.cell.styles.fillColor = [248, 250, 252];
+                data.cell.styles.textColor = [100, 116, 139];
+              }
+            }
+
+            if (data.column.index === 3 && round2(prod.zf) > 0) {
+              data.cell.styles.fillColor = [254, 243, 199];
+              data.cell.styles.textColor = [146, 64, 14];
+              data.cell.styles.fontStyle = 'bold';
+            }
+
+            if (data.column.index === 4 && round2(prod.transit) > 0) {
+              data.cell.styles.fillColor = [224, 242, 254];
+              data.cell.styles.textColor = [7, 89, 133];
+              data.cell.styles.fontStyle = 'bold';
+            }
+          },
+          didDrawPage: function (data) {
+            const totalPages = doc.internal.getNumberOfPages();
+            doc.setFontSize(8);
+            doc.setTextColor(100, 116, 139);
+            doc.text(
+              `${companyName} — Informe Semanal de Inventario • Total productos en reporte: ${filtered.length}`,
+              margin,
+              pageHeight - 7
+            );
+            doc.text(
+              `Página ${data.pageNumber} de ${totalPages}`,
+              pageWidth - margin,
+              pageHeight - 7,
+              { align: 'right' }
+            );
+          }
+        });
+
+        const todayStr = new Date().toISOString().slice(0, 10);
+        doc.save(`Informe_Inventario_${getSafeFileSlug(companyName)}_${todayStr}.pdf`);
+        showToast('¡Informe PDF descargado correctamente!', 'success');
+      } catch (err) {
+        console.error('Error al generar PDF:', err);
+        showToast('Ocurrió un error al generar el archivo PDF.', 'error');
+      }
+    }
+
+    // SISTEMA DE NOTIFICACIONES (TOASTS) Y CONFIRMACIONES
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+
+      const styles = {
+        success: 'bg-emerald-800 text-white border-emerald-600',
+        error: 'bg-rose-800 text-white border-rose-600',
+        info: 'bg-ezgo-navy text-white border-blue-500'
+      };
+      const icons = {
+        success: '✅',
+        error: '⚠️',
+        info: 'ℹ️'
+      };
+
+      toast.className = `pointer-events-auto flex items-start gap-3 p-4 rounded-2xl border shadow-xl animate-fade-in ${styles[type] || styles.info}`;
+      toast.innerHTML = `
+        <span class="text-lg shrink-0">${icons[type] || icons.info}</span>
+        <p class="text-sm font-semibold leading-snug">${escapeHTML(message)}</p>
+      `;
+
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => toast.remove(), 260);
+      }, 3800);
+    }
+
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirm-modal-title').textContent = title;
+      document.getElementById('confirm-modal-message').textContent = message;
+      state.confirmCallback = onConfirm;
+      document.getElementById('modal-confirm').classList.remove('hidden');
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('modal-confirm').classList.add('hidden');
+      state.confirmCallback = null;
+    }
+
+    document.getElementById('confirm-modal-accept-btn').addEventListener('click', () => {
+      if (typeof state.confirmCallback === 'function') {
+        state.confirmCallback();
+      }
+      closeConfirmModal();
+    });
+
+    // CONTROL DE ROLES Y NAVEGACIÓN (COMERCIAL VS ADMINISTRADORA)
+    function openLoginModal() {
+      document.getElementById('admin-login-password').value = '';
+      document.getElementById('login-error-msg').classList.add('hidden');
+
+      const currentStoredPass = state.adminPass || DEFAULT_ADMIN_PASS;
+      const hintEl = document.getElementById('login-default-hint');
+      if (currentStoredPass === DEFAULT_ADMIN_PASS) {
+        hintEl.classList.remove('hidden');
+      } else {
+        hintEl.classList.add('hidden');
+      }
+
+      document.getElementById('modal-login').classList.remove('hidden');
+      setTimeout(() => document.getElementById('admin-login-password').focus(), 60);
+    }
+
+    function closeLoginModal() {
+      document.getElementById('modal-login').classList.add('hidden');
+    }
+
+    function handleAdminLogin(e) {
+      e.preventDefault();
+      const entered = document.getElementById('admin-login-password').value;
+      const validPass = state.adminPass || DEFAULT_ADMIN_PASS;
+
+      if (entered === validPass) {
+        state.isAdminAuthenticated = true;
+        closeLoginModal();
+        document.getElementById('btn-open-admin-login').classList.add('hidden');
+        document.getElementById('admin-nav-controls').classList.remove('hidden');
+        switchMainView('admin');
+        showToast(`Bienvenida al Panel Operativo de ${state.companyName}.`, 'success');
+      } else {
+        document.getElementById('login-error-msg').classList.remove('hidden');
+      }
+    }
+
+    function logoutAdmin() {
+      state.isAdminAuthenticated = false;
+      document.getElementById('admin-nav-controls').classList.add('hidden');
+      document.getElementById('btn-open-admin-login').classList.remove('hidden');
+      switchMainView('commercial');
+      showToast('Sesión operativa cerrada. Vista comercial activa.', 'info');
+    }
+
+    function switchMainView(viewName) {
+      if (viewName === 'admin' && !state.isAdminAuthenticated) {
+        openLoginModal();
+        return;
+      }
+
+      state.activeMainView = viewName;
+      const commercialSec = document.getElementById('view-commercial');
+      const adminSec = document.getElementById('view-admin');
+      const btnComm = document.getElementById('switch-to-commercial');
+      const btnAdmin = document.getElementById('switch-to-admin');
+
+      if (viewName === 'commercial') {
+        commercialSec.classList.remove('hidden');
+        adminSec.classList.add('hidden');
+        renderCommercialAll();
+
+        if (btnComm && btnAdmin) {
+          btnComm.className = 'px-3.5 py-1.5 rounded-lg text-sm font-semibold transition cursor-pointer bg-ezgo-blue text-white shadow-sm';
+          btnAdmin.className = 'px-3.5 py-1.5 rounded-lg text-sm font-semibold transition cursor-pointer text-slate-300 hover:text-white';
+        }
+      } else {
+        commercialSec.classList.add('hidden');
+        adminSec.classList.remove('hidden');
+        refreshAdminViews();
+
+        if (btnComm && btnAdmin) {
+          btnAdmin.className = 'px-3.5 py-1.5 rounded-lg text-sm font-semibold transition cursor-pointer bg-ezgo-blue text-white shadow-sm';
+          btnComm.className = 'px-3.5 py-1.5 rounded-lg text-sm font-semibold transition cursor-pointer text-slate-300 hover:text-white';
+        }
+      }
+    }
+
+    function switchAdminTab(tabName) {
+      state.activeAdminTab = tabName;
+      const tabs = ['products', 'orders', 'categories', 'security'];
+
+      tabs.forEach(t => {
+        const panel = document.getElementById(`admin-tab-${t}`);
+        if (panel) {
+          panel.classList.toggle('hidden', t !== tabName);
+        }
+      });
+
+      document.querySelectorAll('.admin-tab-btn').forEach(btn => {
+        const isActive = btn.dataset.adminTab === tabName;
+        btn.className = isActive
+          ? 'admin-tab-btn flex-1 min-w-[160px] py-3 px-4 rounded-xl font-bold text-sm sm:text-base transition cursor-pointer bg-ezgo-blue text-white shadow-sm'
+          : 'admin-tab-btn flex-1 min-w-[160px] py-3 px-4 rounded-xl font-bold text-sm sm:text-base transition cursor-pointer text-slate-700 hover:bg-slate-100';
+      });
+
+      if (tabName === 'orders') {
+        initOrderFormDefaults();
+        renderTraceabilityTable();
+      } else if (tabName === 'products') {
+        renderAdminProductsTable();
+      } else if (tabName === 'categories') {
+        renderAdminCategoriesList();
+      } else if (tabName === 'security') {
+        applyCompanyBranding();
+      }
+    }
+
+    // RENDERIZADO DE LA VISTA COMERCIAL
+    function renderCommercialAll() {
+      document.getElementById('commercial-current-date').textContent = getFormattedTodayLong();
+      populateCategorySelects();
+      updateCommercialSummaryCards();
+      renderCommercialCatalog();
+    }
+
+    function populateCategorySelects() {
+      const selectors = [
+        document.getElementById('commercial-category-filter'),
+        document.getElementById('admin-product-category-filter')
+      ];
+
+      selectors.forEach(sel => {
+        if (!sel) return;
+        const prevVal = sel.value || 'ALL';
+        sel.innerHTML = `<option value="ALL">Todas las categorías (${state.categories.length})</option>`;
+        state.categories.forEach(cat => {
+          const opt = document.createElement('option');
+          opt.value = cat;
+          opt.textContent = cat;
+          sel.appendChild(opt);
+        });
+        if ([...sel.options].some(o => o.value === prevVal)) {
+          sel.value = prevVal;
+        }
+      });
+
+      const prodCatSel = document.getElementById('prod-category');
+      if (prodCatSel) {
+        const prevProdCat = prodCatSel.value;
+        prodCatSel.innerHTML = '';
+        state.categories.forEach(cat => {
+          const opt = document.createElement('option');
+          opt.value = cat;
+          opt.textContent = cat;
+          prodCatSel.appendChild(opt);
+        });
+        if (prevProdCat && state.categories.includes(prevProdCat)) {
+          prodCatSel.value = prevProdCat;
+        }
+      }
+    }
+
+    function updateCommercialSummaryCards() {
+      const availRefs = state.products.filter(p => round2(p.available) > 0).length;
+      const zfRefs = state.products.filter(p => round2(p.zf) > 0).length;
+      const transitRefs = state.products.filter(p => round2(p.transit) > 0).length;
+
+      document.getElementById('stat-available-count').textContent = `${availRefs} ${availRefs === 1 ? 'referencia' : 'referencias'}`;
+      document.getElementById('stat-zf-count').textContent = `${zfRefs} ${zfRefs === 1 ? 'referencia' : 'referencias'}`;
+      document.getElementById('stat-transit-count').textContent = `${transitRefs} ${transitRefs === 1 ? 'referencia' : 'referencias'}`;
+    }
+
+    function setCommercialStatusFilter(status) {
+      state.commercialStatusFilter = status;
+
+      document.querySelectorAll('.status-pill-btn').forEach(btn => {
+        const pillStatus = btn.dataset.statusPill;
+        if (pillStatus === status) {
+          btn.className = 'status-pill-btn px-4 py-2.5 rounded-full text-sm sm:text-base font-bold transition cursor-pointer bg-ezgo-navy text-white shadow-sm';
+        } else {
+          btn.className = 'status-pill-btn px-4 py-2.5 rounded-full text-sm sm:text-base font-semibold transition cursor-pointer bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200';
+        }
+      });
+
+      renderCommercialCatalog();
+    }
+
+    function resetCommercialFilters() {
+      document.getElementById('commercial-search').value = '';
+      document.getElementById('commercial-category-filter').value = 'ALL';
+      setCommercialStatusFilter('all');
+    }
+
+    function getFilteredCommercialProducts() {
+      const query = (document.getElementById('commercial-search').value || '').trim().toLowerCase();
+      const category = document.getElementById('commercial-category-filter').value || 'ALL';
+      const status = state.commercialStatusFilter;
+
+      const filtered = state.products.filter(p => {
+        const matchesQuery =
+          !query ||
+          (p.name || '').toLowerCase().includes(query) ||
+          (p.ref || '').toLowerCase().includes(query) ||
+          (p.variant || '').toLowerCase().includes(query) ||
+          (p.category || '').toLowerCase().includes(query);
+
+        const matchesCategory = category === 'ALL' || p.category === category;
+
+        let matchesStatus = true;
+        if (status === 'available') matchesStatus = round2(p.available) > 0;
+        if (status === 'zf') matchesStatus = round2(p.zf) > 0;
+        if (status === 'transit') matchesStatus = round2(p.transit) > 0;
+
+        return matchesQuery && matchesCategory && matchesStatus;
+      });
+
+      return filtered.sort((a, b) => {
+        const catA = String(a.category || '').trim();
+        const catB = String(b.category || '').trim();
+        const idxA = state.categories.findIndex(c => c.trim().toLowerCase() === catA.toLowerCase());
+        const idxB = state.categories.findIndex(c => c.trim().toLowerCase() === catB.toLowerCase());
+
+        const orderA = idxA === -1 ? Number.MAX_SAFE_INTEGER : idxA;
+        const orderB = idxB === -1 ? Number.MAX_SAFE_INTEGER : idxB;
+
+        if (orderA !== orderB) return orderA - orderB;
+        if (catA.toLowerCase() !== catB.toLowerCase()) return catA.localeCompare(catB);
+        return (b.createdAt || 0) - (a.createdAt || 0);
+      });
+    }
+
+    function renderCommercialCatalog() {
+      const filtered = getFilteredCommercialProducts();
+      const grid = document.getElementById('commercial-products-grid');
+      const label = document.getElementById('commercial-results-label');
+      const resetBtn = document.getElementById('btn-reset-commercial-filters');
+
+      const hasActiveFilters =
+        (document.getElementById('commercial-search').value || '').trim() !== '' ||
+        document.getElementById('commercial-category-filter').value !== 'ALL' ||
+        state.commercialStatusFilter !== 'all';
+
+      resetBtn.classList.toggle('hidden', !hasActiveFilters);
+      label.textContent = `Mostrando ${filtered.length} ${filtered.length === 1 ? 'producto' : 'productos'} del catálogo`;
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-3">
+            <p class="text-4xl">🔎</p>
+            <h3 class="text-xl font-bold text-slate-800">No encontramos productos con ese filtro</h3>
+            <p class="text-base text-slate-600">Prueba buscando con otro nombre, referencia o selecciona "Ver Todo el Catálogo".</p>
+            <button
+              type="button"
+              onclick="resetCommercialFilters()"
+              class="mt-2 inline-flex items-center gap-2 bg-ezgo-blue text-white font-semibold px-5 py-2.5 rounded-xl cursor-pointer"
+            >
+              Ver todo el inventario
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      const categoryCounts = {};
+      filtered.forEach(p => {
+        const key = String(p.category || 'Sin categoría').trim();
+        categoryCounts[key] = (categoryCounts[key] || 0) + 1;
+      });
+
+      let lastRenderedCategory = null;
+
+      grid.innerHTML = filtered.map(prod => {
+        const avail = round2(prod.available);
+        const zf = round2(prod.zf);
+        const transit = round2(prod.transit);
+        const unit = escapeHTML(prod.unit || 'unidades');
+        const catName = String(prod.category || 'Sin categoría').trim();
+        const catStyle = getCategoryStyle(catName);
+
+        let categorySectionHeader = '';
+        if (catName !== lastRenderedCategory) {
+          lastRenderedCategory = catName;
+          const countInCat = categoryCounts[catName] || 0;
+          categorySectionHeader = `
+            <div class="col-span-full flex flex-wrap items-center justify-between gap-2 pt-3 pb-1.5 border-b border-slate-200">
+              <div class="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full border shadow-sm ${catStyle.badge}">
+                <span class="w-2.5 h-2.5 rounded-full ${catStyle.dot}"></span>
+                <span class="text-sm font-extrabold uppercase tracking-wider">${escapeHTML(catName)}</span>
+              </div>
+              <span class="text-xs sm:text-sm font-semibold text-slate-500">
+                ${countInCat} ${countInCat === 1 ? 'producto' : 'productos'} en esta categoría
+              </span>
+            </div>
+          `;
+        }
+
+        const availBlock = avail > 0
+          ? `
+            <div class="flex items-center justify-between gap-3 bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3">
+              <div class="flex items-center gap-2.5">
+                <span class="text-xl">✅</span>
+                <div>
+                  <p class="text-sm sm:text-base font-bold text-emerald-950">Disponible hoy (Entrega inmediata)</p>
+                  <p class="text-xs sm:text-sm text-emerald-800">Listo en bodega para vender y despachar</p>
+                </div>
+              </div>
+              <span class="text-lg sm:text-xl font-extrabold text-emerald-800 bg-white border border-emerald-300 px-3.5 py-1 rounded-xl shrink-0">
+                ${formatQty(avail)} ${unit}
+              </span>
+            </div>
+          `
+          : `
+            <div class="flex items-center justify-between gap-3 bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5">
+              <div class="flex items-center gap-2.5">
+                <span class="text-lg">⚪</span>
+                <p class="text-sm sm:text-base font-semibold text-slate-600">Sin unidades listas para entrega hoy</p>
+              </div>
+              <span class="text-sm font-bold text-slate-500 px-3 py-1 rounded-lg bg-white border border-slate-200">
+                0 ${unit}
+              </span>
+            </div>
+          `;
+
+        const zfBlock = zf > 0
+          ? `
+            <div class="flex items-center justify-between gap-3 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
+              <div class="flex items-center gap-2.5">
+                <span class="text-xl">🟡</span>
+                <div>
+                  <p class="text-sm sm:text-base font-bold text-amber-950">En Zona Franca</p>
+                  <p class="text-xs sm:text-sm text-amber-800">Pendiente de liberación aduanera (consultar tiempo de entrega)</p>
+                </div>
+              </div>
+              <span class="text-base sm:text-lg font-extrabold text-amber-900 bg-white border border-amber-300 px-3.5 py-1 rounded-xl shrink-0">
+                ${formatQty(zf)} ${unit}
+              </span>
+            </div>
+          `
+          : '';
+
+        const transitBlock = transit > 0
+          ? `
+            <div class="flex items-center justify-between gap-3 bg-sky-50 border border-sky-200 rounded-xl px-4 py-3">
+              <div class="flex items-center gap-2.5">
+                <span class="text-xl">🚚</span>
+                <div>
+                  <p class="text-sm sm:text-base font-bold text-sky-950">Viene en camino (En tránsito)</p>
+                  <p class="text-xs sm:text-sm text-sky-800">
+                    Fecha estimada de llegada: <strong>${escapeHTML(formatDateES(prod.eta))}</strong>
+                  </p>
+                </div>
+              </div>
+              <span class="text-base sm:text-lg font-extrabold text-sky-900 bg-white border border-sky-300 px-3.5 py-1 rounded-xl shrink-0">
+                ${formatQty(transit)} ${unit}
+              </span>
+            </div>
+          `
+          : '';
+
+        const noteBlock = prod.note
+          ? `
+            <div class="bg-slate-50 border-l-4 border-ezgo-blue rounded-r-xl px-3.5 py-2 text-xs sm:text-sm text-slate-700">
+              <span class="font-bold text-slate-900">Nota comercial:</span> ${escapeHTML(prod.note)}
+            </div>
+          `
+          : '';
+
+        return `
+          ${categorySectionHeader}
+          <article class="product-card bg-white rounded-2xl border border-slate-200 ${catStyle.topBorder} shadow-sm hover:shadow-md transition p-5 flex flex-col justify-between gap-4">
+            <div class="space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider border px-3 py-1 rounded-full ${catStyle.badge}">
+                  <span class="w-2 h-2 rounded-full ${catStyle.dot}"></span>
+                  <span>${escapeHTML(prod.category)}</span>
+                </span>
+                <span class="text-sm font-mono font-bold text-slate-700 bg-slate-100 px-3 py-1 rounded-lg border border-slate-200">
+                  Ref: ${escapeHTML(prod.ref)}
+                </span>
+              </div>
+
+              <div>
+                <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 leading-snug">
+                  ${escapeHTML(prod.name)}
+                </h2>
+                <p class="text-sm sm:text-base font-medium text-slate-600 mt-0.5">
+                  Variante: <span class="text-slate-800 font-semibold">${escapeHTML(prod.variant)}</span>
+                </p>
+              </div>
+            </div>
+
+            <div class="space-y-2.5">
+              ${availBlock}
+              ${zfBlock}
+              ${transitBlock}
+              ${noteBlock}
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    // COPIAR RESUMEN PARA WHATSAPP / CORREO
+    function copyWhatsAppSummary() {
+      const filtered = getFilteredCommercialProducts();
+      if (filtered.length === 0) {
+        showToast('No hay productos filtrados para copiar.', 'error');
+        return;
+      }
+
+      const companyTitle = (state.companyName || DEFAULT_COMPANY_NAME).toUpperCase();
+      const lines = [
+        `*INFORME DE INVENTARIO - ${companyTitle}*`,
+        `📅 Fecha: ${getFormattedTodayLong()}`,
+        `----------------------------------------`
+      ];
+
+      filtered.forEach(p => {
+        lines.push(`*${p.name}* (Ref: ${p.ref})`);
+        lines.push(`• Variante: ${p.variant}`);
+        lines.push(`• ✅ Disponible hoy: *${formatQty(p.available)} ${p.unit}*`);
+        if (round2(p.zf) > 0) {
+          lines.push(`• 🟡 En Zona Franca: *${formatQty(p.zf)} ${p.unit}* (Pendiente liberación)`);
+        }
+        if (round2(p.transit) > 0) {
+          lines.push(`• 🚚 En camino: *${formatQty(p.transit)} ${p.unit}* (Llegada est.: ${formatDateES(p.eta)})`);
+        }
+        lines.push('');
+      });
+
+      const fullText = lines.join('\n');
+
+      const textArea = document.createElement('textarea');
+      textArea.value = fullText;
+      textArea.style.position = 'fixed';
+      textArea.style.left = '-9999px';
+      document.body.appendChild(textArea);
+      textArea.focus();
+      textArea.select();
+
+      try {
+        const successful = document.execCommand('copy');
+        if (successful) {
+          showToast('Resumen copiado. ¡Ya puedes pegarlo en WhatsApp o Correo!', 'success');
+        } else {
+          showToast('No se pudo copiar automáticamente.', 'error');
+        }
+      } catch (err) {
+        showToast('Error al copiar el texto al portapapeles.', 'error');
+      } finally {
+        document.body.removeChild(textArea);
+      }
+    }
+
+    // PANEL OPERATIVO: GESTIÓN DE PRODUCTOS E INGRESOS
+    function refreshAdminViews() {
+      applyCompanyBranding();
+      populateCategorySelects();
+      renderAdminProductsTable();
+      renderAdminCategoriesList();
+      initOrderFormDefaults();
+      renderTraceabilityTable();
+    }
+
+    function renderAdminProductsTable() {
+      const tbody = document.getElementById('admin-products-tbody');
+      const query = (document.getElementById('admin-product-search').value || '').trim().toLowerCase();
+      const catFilter = document.getElementById('admin-product-category-filter').value || 'ALL';
+
+      const list = state.products.filter(p => {
+        const matchesQ =
+          !query ||
+          p.ref.toLowerCase().includes(query) ||
+          p.name.toLowerCase().includes(query) ||
+          p.variant.toLowerCase().includes(query);
+        const matchesCat = catFilter === 'ALL' || p.category === catFilter;
+        return matchesQ && matchesCat;
+      });
+
+      if (list.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7" class="py-8 px-4 text-center text-slate-500">
+              No se encontraron productos con los filtros actuales.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = list.map(p => {
+        const hasPendingArrival = round2(p.zf) > 0 || round2(p.transit) > 0;
+        const catStyle = getCategoryStyle(p.category);
+        return `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="py-3.5 px-4 font-mono font-bold text-ezgo-navy whitespace-nowrap">
+              ${escapeHTML(p.ref)}
+            </td>
+            <td class="py-3.5 px-4">
+              <div class="font-bold text-slate-900">${escapeHTML(p.name)}</div>
+              <div class="text-xs sm:text-sm text-slate-600">Variante: ${escapeHTML(p.variant)}</div>
+            </td>
+            <td class="py-3.5 px-4">
+              <span class="inline-flex items-center gap-1.5 text-xs font-bold border px-2.5 py-1 rounded-full ${catStyle.badge}">
+                <span class="w-1.5 h-1.5 rounded-full ${catStyle.dot}"></span>
+                <span>${escapeHTML(p.category)}</span>
+              </span>
+            </td>
+            <td class="py-3.5 px-4 text-right font-extrabold text-emerald-800 whitespace-nowrap">
+              ${formatQty(p.available)} <span class="text-xs font-normal text-slate-500">${escapeHTML(p.unit)}</span>
+            </td>
+            <td class="py-3.5 px-4 text-right font-bold text-amber-800 whitespace-nowrap">
+              ${formatQty(p.zf)} <span class="text-xs font-normal text-slate-500">${escapeHTML(p.unit)}</span>
+            </td>
+            <td class="py-3.5 px-4 text-right font-bold text-sky-800 whitespace-nowrap">
+              <div>${formatQty(p.transit)} <span class="text-xs font-normal text-slate-500">${escapeHTML(p.unit)}</span></div>
+              ${round2(p.transit) > 0 && p.eta ? `<div class="text-xs font-normal text-slate-500">Llega: ${formatDateES(p.eta)}</div>` : ''}
+            </td>
+            <td class="py-3.5 px-4 text-center whitespace-nowrap">
+              <div class="inline-flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onclick="openProductModal('${p.id}')"
+                  class="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-ezgo-blue font-semibold text-xs sm:text-sm transition cursor-pointer"
+                  title="Editar producto o sumar ingreso a bodega"
+                >
+                  ✏️ Editar / Ingresar
+                </button>
+                ${hasPendingArrival ? `
+                  <button
+                    type="button"
+                    onclick="openTransferModal('${p.id}')"
+                    class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold text-xs sm:text-sm transition cursor-pointer"
+                    title="Pasar unidades de Zona Franca o Tránsito a Disponible Hoy"
+                  >
+                    📥 Nacionalizar
+                  </button>
+                ` : ''}
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function openProductModal(productId = null) {
+      populateCategorySelects();
+      const form = document.getElementById('product-form');
+      form.reset();
+
+      const warningEl = document.getElementById('prod-deduction-warning');
+      const availInput = document.getElementById('prod-available');
+
+      if (productId) {
+        const prod = state.products.find(p => p.id === productId);
+        if (!prod) return;
+
+        document.getElementById('product-modal-title').textContent = `Editar Producto (${prod.ref})`;
+        document.getElementById('prod-id').value = prod.id;
+        document.getElementById('prod-ref').value = prod.ref;
+        document.getElementById('prod-category').value = prod.category;
+        document.getElementById('prod-name').value = prod.name;
+        document.getElementById('prod-variant').value = prod.variant;
+        document.getElementById('prod-unit').value = prod.unit || 'unidades';
+        availInput.value = round2(prod.available);
+        availInput.min = round2(prod.available);
+        document.getElementById('prod-zf').value = round2(prod.zf);
+        document.getElementById('prod-transit').value = round2(prod.transit);
+        document.getElementById('prod-eta').value = prod.eta || '';
+        document.getElementById('prod-note').value = prod.note || '';
+
+        document.getElementById('prod-current-avail-badge').textContent = `${formatQty(prod.available)} ${prod.unit}`;
+        warningEl.classList.remove('hidden');
+      } else {
+        document.getElementById('product-modal-title').textContent = 'Agregar Nuevo Producto al Catálogo';
+        document.getElementById('prod-id').value = '';
+        availInput.min = '0';
+        availInput.value = '0';
+        document.getElementById('prod-zf').value = '0';
+        document.getElementById('prod-transit').value = '0';
+        warningEl.classList.add('hidden');
+      }
+
+      document.getElementById('modal-product').classList.remove('hidden');
+    }
+
+    function closeProductModal() {
+      document.getElementById('modal-product').classList.add('hidden');
+    }
+
+    function saveProductForm(e) {
+      e.preventDefault();
+
+      const id = document.getElementById('prod-id').value;
+      const ref = document.getElementById('prod-ref').value.trim().toUpperCase();
+      const category = document.getElementById('prod-category').value;
+      const name = document.getElementById('prod-name').value.trim();
+      const variant = document.getElementById('prod-variant').value.trim();
+      const unit = document.getElementById('prod-unit').value;
+      const available = round2(parseFloat(document.getElementById('prod-available').value) || 0);
+      const zf = round2(parseFloat(document.getElementById('prod-zf').value) || 0);
+      const transit = round2(parseFloat(document.getElementById('prod-transit').value) || 0);
+      const eta = document.getElementById('prod-eta').value;
+      const note = document.getElementById('prod-note').value.trim();
+
+      if (available < 0 || zf < 0 || transit < 0) {
+        showToast('Las cantidades no pueden ser negativas.', 'error');
+        return;
+      }
+
+      if (id) {
+        const existingIndex = state.products.findIndex(p => p.id === id);
+        if (existingIndex === -1) return;
+        const existing = state.products[existingIndex];
+
+        if (available < round2(existing.available)) {
+          showToast(
+            `No puedes reducir el stock disponible (${formatQty(existing.available)} ${existing.unit}) desde aquí. Registra un Pedido para descontar.`,
+            'error'
+          );
+          return;
+        }
+
+        state.products[existingIndex] = {
+          ...existing,
+          ref,
+          category,
+          name,
+          variant,
+          unit,
+          available,
+          zf,
+          transit,
+          eta,
+          note
+        };
+
+        saveStateToLocal();
+        closeProductModal();
+        refreshAdminViews();
+        showToast(`Producto ${ref} actualizado correctamente.`, 'success');
+      } else {
+        const newId = 'prod-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+        const newProd = {
+          id: newId,
+          ref,
+          category,
+          name,
+          variant,
+          unit,
+          available,
+          zf,
+          transit,
+          eta,
+          note,
+          createdAt: Date.now()
+        };
+        state.products.unshift(newProd);
+        saveStateToLocal();
+        closeProductModal();
+        refreshAdminViews();
+        showToast(`Producto ${ref} creado y guardado correctamente.`, 'success');
+      }
+    }
+
+    function openTransferModal(prodId) {
+      const prod = state.products.find(p => p.id === prodId);
+      if (!prod) return;
+
+      document.getElementById('transfer-prod-id').value = prod.id;
+      document.getElementById('transfer-product-info').textContent =
+        `${prod.ref} — ${prod.name} (${prod.variant})`;
+
+      const sourceSel = document.getElementById('transfer-source');
+      sourceSel.value = round2(prod.zf) > 0 ? 'zf' : 'transit';
+      updateTransferMaxHint();
+
+      document.getElementById('modal-transfer').classList.remove('hidden');
+    }
+
+    function closeTransferModal() {
+      document.getElementById('modal-transfer').classList.add('hidden');
+    }
+
+    function updateTransferMaxHint() {
+      const prodId = document.getElementById('transfer-prod-id').value;
+      const prod = state.products.find(p => p.id === prodId);
+      if (!prod) return;
+
+      const source = document.getElementById('transfer-source').value;
+      const maxVal = source === 'zf' ? round2(prod.zf) : round2(prod.transit);
+      const qtyInput = document.getElementById('transfer-qty');
+
+      qtyInput.max = maxVal;
+      qtyInput.value = maxVal > 0 ? maxVal : '';
+      document.getElementById('transfer-max-hint').textContent =
+        `Disponible en origen seleccionado: ${formatQty(maxVal)} ${prod.unit}`;
+    }
+
+    function submitTransferModal(e) {
+      e.preventDefault();
+      const prodId = document.getElementById('transfer-prod-id').value;
+      const prod = state.products.find(p => p.id === prodId);
+      if (!prod) return;
+
+      const source = document.getElementById('transfer-source').value;
+      const qty = round2(parseFloat(document.getElementById('transfer-qty').value) || 0);
+      const maxVal = source === 'zf' ? round2(prod.zf) : round2(prod.transit);
+
+      if (qty <= 0 || qty > maxVal) {
+        showToast(`Ingresa una cantidad válida entre 0.01 y ${formatQty(maxVal)}.`, 'error');
+        return;
+      }
+
+      if (source === 'zf') {
+        prod.zf = round2(prod.zf - qty);
+      } else {
+        prod.transit = round2(prod.transit - qty);
+      }
+      prod.available = round2(prod.available + qty);
+
+      saveStateToLocal();
+      closeTransferModal();
+      refreshAdminViews();
+      showToast(`Se ingresaron ${formatQty(qty)} ${prod.unit} de ${prod.ref} a Disponible Hoy.`, 'success');
+    }
+
+    // PANEL OPERATIVO: PEDIDOS Y TRAZABILIDAD (CON INTERRUPTOR RESERVA/DESPACHO)
+    function initOrderFormDefaults() {
+      document.getElementById('order-number').value = formatOrderNumber(state.orderSeq);
+      document.getElementById('order-date').value = getCurrentDateTimeInputVal();
+
+      const container = document.getElementById('order-lines-container');
+      if (container.children.length === 0) {
+        addOrderLineRow();
+      } else {
+        refreshAllOrderLineSelects();
+      }
+    }
+
+    function buildProductOptionsHTML(selectedId = '') {
+      const sorted = [...state.products].sort((a, b) => a.ref.localeCompare(b.ref));
+      let html = `<option value="">-- Selecciona Referencia / Producto / Variante --</option>`;
+      sorted.forEach(p => {
+        const avail = round2(p.available);
+        const label = `${p.ref} | ${p.name} — ${p.variant} (Disp: ${formatQty(avail)} ${p.unit})`;
+        html += `<option value="${p.id}" ${p.id === selectedId ? 'selected' : ''}>${escapeHTML(label)}</option>`;
+      });
+      return html;
+    }
+
+    function refreshAllOrderLineSelects() {
+      document.querySelectorAll('.order-line-select').forEach(sel => {
+        const current = sel.value;
+        sel.innerHTML = buildProductOptionsHTML(current);
+        onOrderLineProductChange(sel);
+      });
+    }
+
+    function addOrderLineRow() {
+      const container = document.getElementById('order-lines-container');
+      const row = document.createElement('div');
+      row.className = 'order-line-row bg-white p-3.5 rounded-xl border border-slate-200 grid grid-cols-1 md:grid-cols-12 gap-3 items-end';
+
+      row.innerHTML = `
+        <div class="md:col-span-7">
+          <label class="block text-xs font-bold text-slate-600 mb-1">Producto (Referencia + Variante) *</label>
+          <select
+            required
+            onchange="onOrderLineProductChange(this)"
+            class="order-line-select w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm sm:text-base focus:outline-none focus:ring-2 focus:ring-ezgo-blue"
+          >
+            ${buildProductOptionsHTML()}
+          </select>
+        </div>
+
+        <div class="md:col-span-2">
+          <label class="block text-xs font-bold text-slate-600 mb-1">Stock Disp.</label>
+          <div class="order-line-stock-badge h-[44px] flex items-center justify-center rounded-xl bg-slate-100 border border-slate-200 px-2.5 text-sm font-bold text-slate-700">
+            —
+          </div>
+        </div>
+
+        <div class="md:col-span-2">
+          <label class="block text-xs font-bold text-slate-600 mb-1">Cant. a Descontar *</label>
+          <input
+            type="number"
+            step="0.01"
+            min="0.01"
+            required
+            placeholder="0.00"
+            class="order-line-qty w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm sm:text-base font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-ezgo-blue"
+          />
+        </div>
+
+        <div class="md:col-span-1 flex justify-end">
+          <button
+            type="button"
+            onclick="removeOrderLineRow(this)"
+            class="h-[44px] w-full md:w-[44px] flex items-center justify-center rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold border border-rose-200 transition cursor-pointer"
+            title="Quitar línea del pedido"
+          >
+            🗑️
+          </button>
+        </div>
+      `;
+
+      container.appendChild(row);
+    }
+
+    function removeOrderLineRow(btn) {
+      const container = document.getElementById('order-lines-container');
+      if (container.children.length <= 1) {
+        showToast('El pedido debe tener al menos una referencia.', 'info');
+        return;
+      }
+      btn.closest('.order-line-row').remove();
+    }
+
+    function onOrderLineProductChange(selectEl) {
+      const row = selectEl.closest('.order-line-row');
+      const badge = row.querySelector('.order-line-stock-badge');
+      const qtyInput = row.querySelector('.order-line-qty');
+      const prod = state.products.find(p => p.id === selectEl.value);
+
+      if (!prod) {
+        badge.textContent = '—';
+        badge.className = 'order-line-stock-badge h-[44px] flex items-center justify-center rounded-xl bg-slate-100 border border-slate-200 px-2.5 text-sm font-bold text-slate-700';
+        qtyInput.removeAttribute('max');
+        return;
+      }
+
+      const avail = round2(prod.available);
+      badge.textContent = `${formatQty(avail)} ${prod.unit}`;
+      qtyInput.max = avail;
+
+      if (avail > 0) {
+        badge.className = 'order-line-stock-badge h-[44px] flex items-center justify-center rounded-xl bg-emerald-50 border border-emerald-200 px-2.5 text-sm font-extrabold text-emerald-800';
+      } else {
+        badge.className = 'order-line-stock-badge h-[44px] flex items-center justify-center rounded-xl bg-rose-50 border border-rose-200 px-2.5 text-sm font-extrabold text-rose-700';
+      }
+    }
+
+    function resetOrderForm() {
+      document.getElementById('order-client').value = '';
+      document.getElementById('order-notes').value = '';
+      const statusSel = document.getElementById('order-initial-status');
+      if (statusSel) statusSel.value = 'reserva';
+      document.getElementById('order-lines-container').innerHTML = '';
+      initOrderFormDefaults();
+    }
+
+    function submitOrderForm(e) {
+      e.preventDefault();
+
+      const orderNumber = document.getElementById('order-number').value.trim().toUpperCase();
+      const client = document.getElementById('order-client').value.trim();
+      const rawDate = document.getElementById('order-date').value;
+      const initialStatus = document.getElementById('order-initial-status')?.value || 'reserva';
+      const notes = document.getElementById('order-notes').value.trim();
+
+      const formattedTimestamp = rawDate ? rawDate.replace('T', ' ') : getCurrentDateTimeInputVal().replace('T', ' ');
+
+      const rows = Array.from(document.querySelectorAll('.order-line-row'));
+      const requestedMap = new Map();
+
+      for (const row of rows) {
+        const prodId = row.querySelector('.order-line-select').value;
+        const qty = round2(parseFloat(row.querySelector('.order-line-qty').value) || 0);
+
+        if (!prodId) {
+          showToast('Selecciona un producto en todas las filas del pedido.', 'error');
+          return;
+        }
+        if (qty <= 0) {
+          showToast('La cantidad a descontar debe ser mayor a 0.', 'error');
+          return;
+        }
+
+        const prev = requestedMap.get(prodId) || 0;
+        requestedMap.set(prodId, round2(prev + qty));
+      }
+
+      for (const [prodId, totalQty] of requestedMap.entries()) {
+        const prod = state.products.find(p => p.id === prodId);
+        if (!prod) {
+          showToast('Uno de los productos seleccionados ya no existe.', 'error');
+          return;
+        }
+        const currentAvail = round2(prod.available);
+        if (totalQty > currentAvail) {
+          showToast(
+            `Stock insuficiente para ${prod.ref} (${prod.variant}). Disponible: ${formatQty(currentAvail)} ${prod.unit}, solicitado: ${formatQty(totalQty)}.`,
+            'error'
+          );
+          return;
+        }
+      }
+
+      let idxOffset = 0;
+      requestedMap.forEach((totalQty, prodId) => {
+        const prod = state.products.find(p => p.id === prodId);
+        const prevStock = round2(prod.available);
+        const newStock = round2(prevStock - totalQty);
+
+        prod.available = newStock;
+
+        const trId = 'tr-' + Date.now() + '-' + idxOffset + '-' + Math.random().toString(36).slice(2, 6);
+        state.traceability.unshift({
+          id: trId,
+          timestamp: formattedTimestamp,
+          orderNumber,
+          client,
+          ref: prod.ref,
+          productName: prod.name,
+          variant: prod.variant,
+          unit: prod.unit,
+          qtyDeducted: totalQty,
+          prevStock,
+          newStock,
+          status: initialStatus,
+          dispatchedAt: initialStatus === 'despachado' ? formattedTimestamp : '',
+          notes: notes || '—',
+          createdAt: Date.now() + idxOffset
+        });
+        idxOffset += 1;
+      });
+
+      state.orderSeq += 1;
+      saveStateToLocal();
+      resetOrderForm();
+      refreshAdminViews();
+      showToast(`Pedido ${orderNumber} registrado y descontado correctamente.`, 'success');
+    }
+
+    function renderTraceabilityTable() {
+      const tbody = document.getElementById('traceability-tbody');
+      const query = (document.getElementById('traceability-search').value || '').trim().toLowerCase();
+      const statusFilter = document.getElementById('traceability-status-filter')?.value || 'ALL';
+
+      const filtered = state.traceability.filter(item => {
+        const currentStatus = item.status === 'despachado' ? 'despachado' : 'reserva';
+        const matchesStatus = statusFilter === 'ALL' || currentStatus === statusFilter;
+        const matchesQuery =
+          !query ||
+          item.orderNumber.toLowerCase().includes(query) ||
+          item.ref.toLowerCase().includes(query) ||
+          item.productName.toLowerCase().includes(query) ||
+          item.variant.toLowerCase().includes(query) ||
+          item.client.toLowerCase().includes(query);
+
+        return matchesStatus && matchesQuery;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="11" class="py-8 px-4 text-center text-slate-500">
+              No hay movimientos de pedidos registrados con ese criterio.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(tr => {
+        const isDispatched = tr.status === 'despachado';
+        const switchButtonHTML = isDispatched
+          ? `
+            <button
+              type="button"
+              data-tr-id="${escapeHTML(tr.id)}"
+              onclick="toggleTraceabilityStatus(this.dataset.trId)"
+              role="switch"
+              aria-checked="true"
+              class="group inline-flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-900 transition cursor-pointer shadow-xs"
+              title="Pedido despachado (ya salió de bodega). Haz clic para volver a En Reserva."
+            >
+              <span class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full bg-emerald-600 transition-colors">
+                <span class="inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform translate-x-4.5"></span>
+              </span>
+              <span class="text-left leading-tight">
+                <span class="block text-xs font-extrabold text-emerald-900">🚚 Despachado</span>
+                <span class="block text-[10px] font-medium text-emerald-700">
+                  ${tr.dispatchedAt ? `Salió: ${escapeHTML(tr.dispatchedAt)}` : 'Ya salió de bodega'}
+                </span>
+              </span>
+            </button>
+          `
+          : `
+            <button
+              type="button"
+              data-tr-id="${escapeHTML(tr.id)}"
+              onclick="toggleTraceabilityStatus(this.dataset.trId)"
+              role="switch"
+              aria-checked="false"
+              class="group inline-flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-950 transition cursor-pointer shadow-xs"
+              title="En reserva en bodega. Haz clic para marcar como Despachado."
+            >
+              <span class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full bg-amber-400 transition-colors">
+                <span class="inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform translate-x-1"></span>
+              </span>
+              <span class="text-left leading-tight">
+                <span class="block text-xs font-extrabold text-amber-950">🟡 En Reserva</span>
+                <span class="block text-[10px] font-medium text-amber-800">En bodega • Clic p/ despachar</span>
+              </span>
+            </button>
+          `;
+
+        return `
+        <tr class="hover:bg-slate-50">
+          <td class="py-3 px-3.5 whitespace-nowrap text-slate-600 font-medium">${escapeHTML(tr.timestamp)}</td>
+          <td class="py-3 px-3.5 whitespace-nowrap font-mono font-bold text-ezgo-navy">${escapeHTML(tr.orderNumber)}</td>
+          <td class="py-3 px-3.5 whitespace-nowrap">${switchButtonHTML}</td>
+          <td class="py-3 px-3.5 font-semibold text-slate-800">${escapeHTML(tr.client)}</td>
+          <td class="py-3 px-3.5 whitespace-nowrap font-mono font-bold text-slate-700">${escapeHTML(tr.ref)}</td>
+          <td class="py-3 px-3.5">
+            <div class="font-bold text-slate-900">${escapeHTML(tr.productName)}</div>
+            <div class="text-xs text-slate-600">${escapeHTML(tr.variant)}</div>
+          </td>
+          <td class="py-3 px-3.5 text-right whitespace-nowrap font-extrabold text-rose-700">
+            -${formatQty(tr.qtyDeducted)} <span class="text-xs font-normal">${escapeHTML(tr.unit)}</span>
+          </td>
+          <td class="py-3 px-3.5 text-right whitespace-nowrap text-slate-600">
+            ${formatQty(tr.prevStock)}
+          </td>
+          <td class="py-3 px-3.5 text-right whitespace-nowrap font-bold text-emerald-700">
+            ${formatQty(tr.newStock)}
+          </td>
+          <td class="py-3 px-3.5 text-slate-600">${escapeHTML(tr.notes)}</td>
+          <td class="py-3 px-3.5 text-center whitespace-nowrap">
+            <button
+              type="button"
+              data-tr-id="${escapeHTML(tr.id)}"
+              onclick="openDeleteTraceabilityModal(this.dataset.trId)"
+              class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold text-xs transition cursor-pointer"
+              title="Eliminar este pedido o movimiento del historial"
+            >
+              <span>🗑️</span>
+              <span>Eliminar</span>
+            </button>
+          </td>
+        </tr>
+      `;
+      }).join('');
+    }
+
+    function toggleTraceabilityStatus(trId) {
+      const tr = state.traceability.find(item => item.id === trId);
+      if (!tr) return;
+
+      const currentlyDispatched = tr.status === 'despachado';
+      const nextStatus = currentlyDispatched ? 'reserva' : 'despachado';
+      const nowFormatted = getCurrentDateTimeInputVal().replace('T', ' ');
+
+      tr.status = nextStatus;
+      tr.dispatchedAt = nextStatus === 'despachado' ? nowFormatted : '';
+
+      saveStateToLocal();
+      renderTraceabilityTable();
+
+      showToast(
+        nextStatus === 'despachado'
+          ? `🚚 Pedido ${tr.orderNumber} (${tr.ref}) marcado como DESPACHADO.`
+          : `🟡 Pedido ${tr.orderNumber} (${tr.ref}) cambiado a EN RESERVA (en bodega).`,
+        nextStatus === 'despachado' ? 'success' : 'info'
+      );
+    }
+
+    function openDeleteTraceabilityModal(trId) {
+      const tr = state.traceability.find(item => item.id === trId);
+      if (!tr) return;
+
+      document.getElementById('delete-tr-id').value = tr.id;
+      document.getElementById('delete-tr-summary').innerHTML = `
+        <div><span class="text-slate-500">N° Pedido:</span> <span class="font-mono font-bold text-ezgo-navy">${escapeHTML(tr.orderNumber)}</span> (${escapeHTML(tr.client)})</div>
+        <div><span class="text-slate-500">Referencia:</span> <span class="font-mono font-bold">${escapeHTML(tr.ref)}</span> — ${escapeHTML(tr.productName)}</div>
+        <div><span class="text-slate-500">Cantidad descontada:</span> <span class="font-bold text-rose-700">-${formatQty(tr.qtyDeducted)} ${escapeHTML(tr.unit)}</span></div>
+      `;
+
+      const matchedProd =
+        state.products.find(p => p.ref === tr.ref && p.variant === tr.variant) ||
+        state.products.find(p => p.ref === tr.ref);
+
+      const restoreWrapper = document.getElementById('delete-tr-restore-wrapper');
+      const restoreCheckbox = document.getElementById('delete-tr-restore-stock');
+      restoreCheckbox.checked = false;
+
+      if (matchedProd && round2(tr.qtyDeducted) > 0) {
+        document.getElementById('delete-tr-restore-label').textContent =
+          `Devolver también ${formatQty(tr.qtyDeducted)} ${tr.unit} al stock "Disponible Hoy" de ${matchedProd.ref}`;
+        restoreWrapper.classList.remove('hidden');
+      } else {
+        restoreWrapper.classList.add('hidden');
+      }
+
+      document.getElementById('modal-delete-traceability').classList.remove('hidden');
+    }
+
+    function closeDeleteTraceabilityModal() {
+      document.getElementById('modal-delete-traceability').classList.add('hidden');
+    }
+
+    function confirmDeleteTraceabilityRecord() {
+      const trId = document.getElementById('delete-tr-id').value;
+      const tr = state.traceability.find(item => item.id === trId);
+      if (!tr) {
+        closeDeleteTraceabilityModal();
+        return;
+      }
+
+      const shouldRestore = document.getElementById('delete-tr-restore-stock').checked;
+      let restoredApplied = false;
+
+      if (shouldRestore && round2(tr.qtyDeducted) > 0) {
+        const matchedProd =
+          state.products.find(p => p.ref === tr.ref && p.variant === tr.variant) ||
+          state.products.find(p => p.ref === tr.ref);
+
+        if (matchedProd) {
+          matchedProd.available = round2(round2(matchedProd.available) + round2(tr.qtyDeducted));
+          restoredApplied = true;
+        }
+      }
+
+      state.traceability = state.traceability.filter(item => item.id !== tr.id);
+      saveStateToLocal();
+      closeDeleteTraceabilityModal();
+      refreshAdminViews();
+
+      showToast(
+        restoredApplied
+          ? `Registro eliminado y ${formatQty(tr.qtyDeducted)} ${tr.unit} devueltos a Disponible Hoy.`
+          : 'Registro eliminado del historial correctamente.',
+        'success'
+      );
+    }
+
+    // PANEL OPERATIVO: GESTIÓN DE CATEGORÍAS
+    function renderAdminCategoriesList() {
+      const container = document.getElementById('admin-categories-list');
+      const heading = document.getElementById('categories-list-heading');
+      if (heading) {
+        heading.textContent = `Categorías Activas en ${state.companyName}`;
+      }
+
+      if (state.categories.length === 0) {
+        container.innerHTML = `<p class="p-6 text-center text-slate-500">No hay categorías creadas.</p>`;
+        return;
+      }
+
+      container.innerHTML = state.categories.map(cat => {
+        const count = state.products.filter(p => p.category === cat).length;
+        const safeCatArg = escapeHTML(cat);
+        const catStyle = getCategoryStyle(cat);
+
+        return `
+          <div class="p-4 flex flex-wrap items-center justify-between gap-3 bg-white hover:bg-slate-50 transition">
+            <div>
+              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border text-sm font-bold ${catStyle.badge}">
+                <span class="w-2.5 h-2.5 rounded-full ${catStyle.dot}"></span>
+                <span>${safeCatArg}</span>
+              </div>
+              <p class="text-xs sm:text-sm text-slate-500 mt-1">
+                ${count} ${count === 1 ? 'producto asociado' : 'productos asociados'}
+              </p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                data-cat="${safeCatArg}"
+                onclick="openEditCategoryModal(this.dataset.cat)"
+                class="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-ezgo-blue font-semibold text-sm transition cursor-pointer"
+              >
+                ✏️ Renombrar
+              </button>
+              <button
+                type="button"
+                data-cat="${safeCatArg}"
+                onclick="deleteCategory(this.dataset.cat)"
+                class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-sm transition cursor-pointer"
+              >
+                🗑️ Eliminar
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function addNewCategory(e) {
+      e.preventDefault();
+      const input = document.getElementById('new-category-name');
+      const name = input.value.trim();
+      if (!name) return;
+
+      const exists = state.categories.some(c => c.toLowerCase() === name.toLowerCase());
+      if (exists) {
+        showToast('Esa categoría ya existe en el sistema.', 'error');
+        return;
+      }
+
+      state.categories.push(name);
+      saveStateToLocal();
+      input.value = '';
+      populateCategorySelects();
+      renderAdminCategoriesList();
+      showToast(`Categoría "${name}" agregada.`, 'success');
+    }
+
+    function openEditCategoryModal(catName) {
+      document.getElementById('edit-cat-old-name').value = catName;
+      document.getElementById('edit-cat-new-name').value = catName;
+      document.getElementById('modal-edit-category').classList.remove('hidden');
+    }
+
+    function closeEditCategoryModal() {
+      document.getElementById('modal-edit-category').classList.add('hidden');
+    }
+
+    function submitEditCategory(e) {
+      e.preventDefault();
+      const oldName = document.getElementById('edit-cat-old-name').value;
+      const newName = document.getElementById('edit-cat-new-name').value.trim();
+
+      if (!newName) return;
+      if (oldName === newName) {
+        closeEditCategoryModal();
+        return;
+      }
+
+      const duplicate = state.categories.some(c => c.toLowerCase() === newName.toLowerCase());
+      if (duplicate) {
+        showToast('Ya existe otra categoría con ese nombre.', 'error');
+        return;
+      }
+
+      state.categories = state.categories.map(c => (c === oldName ? newName : c));
+      state.products.forEach(p => {
+        if (p.category === oldName) {
+          p.category = newName;
+        }
+      });
+
+      saveStateToLocal();
+      closeEditCategoryModal();
+      refreshAdminViews();
+      showToast(`Categoría actualizada a "${newName}".`, 'success');
+    }
+
+    function deleteCategory(catName) {
+      const associatedCount = state.products.filter(p => p.category === catName).length;
+      if (associatedCount > 0) {
+        showToast(
+          `No se puede eliminar "${catName}" porque tiene ${associatedCount} ${associatedCount === 1 ? 'producto asociado' : 'productos asociados'}. Cambia primero su categoría.`,
+          'error'
+        );
+        return;
+      }
+
+      openConfirmModal(
+        'Eliminar Categoría',
+        `¿Estás segura de que deseas eliminar la categoría "${catName}"?`,
+        () => {
+          state.categories = state.categories.filter(c => c !== catName);
+          saveStateToLocal();
+          populateCategorySelects();
+          renderAdminCategoriesList();
+          showToast(`Categoría "${catName}" eliminada.`, 'success');
+        }
+      );
+    }
+
+    // PANEL OPERATIVO: CAMBIO DE CONTRASEÑA Y RESPALDO JSON LOCAL
+    function changeAdminPassword(e) {
+      e.preventDefault();
+
+      const currentInput = document.getElementById('current-admin-pass').value;
+      const newPass = document.getElementById('new-admin-pass').value;
+      const confirmPass = document.getElementById('confirm-admin-pass').value;
+      const savedPass = state.adminPass || DEFAULT_ADMIN_PASS;
+
+      if (currentInput !== savedPass) {
+        showToast('La clave actual ingresada no es correcta.', 'error');
+        return;
+      }
+      if (newPass.length < 4) {
+        showToast('La nueva clave debe tener al menos 4 caracteres.', 'error');
+        return;
+      }
+      if (newPass !== confirmPass) {
+        showToast('La confirmación de la nueva clave no coincide.', 'error');
+        return;
+      }
+
+      state.adminPass = newPass;
+      saveStateToLocal();
+      document.getElementById('current-admin-pass').value = '';
+      document.getElementById('new-admin-pass').value = '';
+      document.getElementById('confirm-admin-pass').value = '';
+      showToast('¡Clave de administrador actualizada correctamente!', 'success');
+    }
+
+    function downloadJSONBackup() {
+      const backupData = {
+        company: state.companyName,
+        companySubtitle: state.companySubtitle,
+        companyLogoUrl: state.companyLogoUrl,
+        exportedAt: new Date().toISOString(),
+        categories: state.categories,
+        products: state.products,
+        traceability: state.traceability,
+        orderSeq: state.orderSeq
+      };
+
+      const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const today = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `Respaldo_Inventario_${getSafeFileSlug(state.companyName)}_${today}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      showToast('Archivo de respaldo descargado.', 'success');
+    }
+
+    function restoreJSONBackup(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (!Array.isArray(parsed.products) || !Array.isArray(parsed.categories)) {
+            throw new Error('Formato de archivo inválido');
+          }
+
+          if (typeof parsed.company === 'string' && parsed.company.trim().length > 0) {
+            state.companyName = parsed.company.trim();
+          }
+          if (typeof parsed.companySubtitle === 'string') {
+            state.companySubtitle = parsed.companySubtitle.trim();
+          }
+          if (typeof parsed.companyLogoUrl === 'string') {
+            state.companyLogoUrl = parsed.companyLogoUrl.trim();
+          }
+
+          state.categories = parsed.categories;
+          state.orderSeq = parsed.orderSeq || 1;
+          state.products = parsed.products.map((p, idx) => ({
+            ...p,
+            id: p.id || `prod-${Date.now()}-${idx}`,
+            createdAt: p.createdAt || Date.now() - idx
+          }));
+          state.traceability = Array.isArray(parsed.traceability)
+            ? parsed.traceability.map((t, idx) => ({
+                ...t,
+                id: t.id || `tr-${Date.now()}-${idx}`,
+                createdAt: t.createdAt || Date.now() - idx
+              }))
+            : [];
+
+          saveStateToLocal();
+          refreshAdminViews();
+          showToast('Copia de seguridad restaurada correctamente.', 'success');
+        } catch (err) {
+          console.error('Error restaurando respaldo:', err);
+          showToast('El archivo seleccionado no es un respaldo válido.', 'error');
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function confirmResetDemoData() {
+      openConfirmModal(
+        'Restaurar Datos Iniciales',
+        'Esto reemplazará el inventario y el historial actual por los datos de ejemplo iniciales en este navegador. ¿Deseas continuar?',
+        () => {
+          state.categories = [...INITIAL_CATEGORIES];
+          state.products = JSON.parse(JSON.stringify(INITIAL_PRODUCTS));
+          state.traceability = JSON.parse(JSON.stringify(INITIAL_TRACEABILITY));
+          state.orderSeq = 3;
+          saveStateToLocal();
+          refreshAdminViews();
+          showToast('Datos iniciales restaurados.', 'info');
+        }
+      );
+    }
+
+    // INICIALIZACIÓN AL CARGAR LA PÁGINA
+    window.addEventListener('DOMContentLoaded', () => {
+      loadStateFromLocal();
+      applyCompanyBranding();
+      renderCommercialAll();
+    });
+  </script>
+</body>
+</html>
